@@ -1,0 +1,68 @@
+import { Pressable, StyleSheet, Text } from 'react-native';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { metrics, radii, spacing, typography } from '@/theme/tokens';
+import { useAppTheme } from '@/theme/useAppTheme';
+
+type TimerButtonState = 'start' | 'pause' | 'resume';
+
+type PrimaryTimerButtonProps = {
+  state: TimerButtonState;
+  onPress: () => void;
+  accessibilityLabel: string;
+  label?: string;
+  disabled?: boolean;
+};
+
+const defaultLabels: Record<TimerButtonState, string> = {
+  start: 'Start',
+  pause: 'Pause',
+  resume: 'Resume',
+};
+
+export function PrimaryTimerButton({
+  state,
+  onPress,
+  accessibilityLabel,
+  label = defaultLabels[state],
+  disabled = false,
+}: PrimaryTimerButtonProps) {
+  const { colors, shadows } = useAppTheme();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        shadows.soft,
+        { backgroundColor: colors.accentStrong },
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <AppIcon name={state === 'pause' ? 'pause' : 'play'} size={24} color={colors.textOnAccent} />
+      <Text style={[styles.label, { color: colors.textOnAccent }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: metrics.primaryButtonHeight,
+    minWidth: metrics.controlMinHeight,
+    flexGrow: 1,
+    borderRadius: radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+  },
+  label: typography.button,
+  pressed: { opacity: 0.9 },
+  disabled: { opacity: 0.5 },
+});

@@ -1,4 +1,4 @@
-import type { ViewStyle } from 'react-native';
+import { Platform, type ViewStyle } from 'react-native';
 
 // Semantic colors from design/DESIGN.md. Screen and component styles should use
 // these names rather than choosing colors from the palette directly.
@@ -120,13 +120,15 @@ export const metrics = {
 function createShadows(colors: ThemeColors): { none: ViewStyle; soft: ViewStyle } {
   return {
     none: {},
-    soft: {
-      shadowColor: colors.shadow,
-      shadowOpacity: 1,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 2,
-    },
+    soft: Platform.OS === 'web'
+      ? { boxShadow: `0 6px 14px ${colors.shadow}` }
+      : {
+          shadowColor: colors.shadow,
+          shadowOpacity: 1,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 2,
+        },
   };
 }
 

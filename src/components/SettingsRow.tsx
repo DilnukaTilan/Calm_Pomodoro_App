@@ -1,0 +1,84 @@
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { borders, metrics, spacing, typography } from '@/theme/tokens';
+import { useAppTheme } from '@/theme/useAppTheme';
+
+type SettingsRowProps = {
+  title: string;
+  subtitle?: string;
+  trailing?: ReactNode;
+  value?: string;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  showSeparator?: boolean;
+};
+
+export function SettingsRow({
+  title,
+  subtitle,
+  trailing,
+  value,
+  onPress,
+  accessibilityLabel,
+  showSeparator = false,
+}: SettingsRowProps) {
+  const { colors } = useAppTheme();
+  const content = (
+    <>
+      <View style={styles.copy}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+        {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text> : null}
+      </View>
+      {trailing ?? (value !== undefined ? (
+        <View style={styles.valueGroup}>
+          <Text style={[styles.value, { color: colors.textSecondary }]}>{value}</Text>
+          {onPress ? <AppIcon name="chevron" size={18} color={colors.textSecondary} /> : null}
+        </View>
+      ) : null)}
+      {showSeparator ? <View style={[styles.separator, { backgroundColor: colors.divider }]} /> : null}
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? `${title}${value ? `, ${value}` : ''}`}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.row,
+          pressed && { backgroundColor: colors.surfacePressed },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return <View style={styles.row}>{content}</View>;
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: metrics.settingsRowMinHeight,
+    paddingHorizontal: metrics.cardHorizontalPadding,
+    paddingVertical: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  copy: { flex: 1, minWidth: 0 },
+  title: typography.body,
+  subtitle: { ...typography.caption, marginTop: spacing.xs },
+  valueGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  value: typography.body,
+  separator: {
+    position: 'absolute',
+    left: metrics.cardHorizontalPadding,
+    right: metrics.cardHorizontalPadding,
+    bottom: 0,
+    height: borders.hairline,
+  },
+});
