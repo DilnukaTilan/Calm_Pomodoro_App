@@ -1,0 +1,965 @@
+# DESIGN.md — Calm Pomodoro Design System
+
+## 1. Purpose
+
+This document defines the visual system for the Calm Pomodoro app. It should be used by designers and AI coding assistants as the source of truth for layout, spacing, color, typography, component styling, responsive behavior, and interaction tone.
+
+The goal is not to copy individual pixels mechanically. The goal is to reproduce the **same calm visual language and hierarchy** consistently across the product.
+
+---
+
+## 2. Reference UI
+
+Primary reference image:
+
+![Calm Pomodoro Timer App Mockup](./Calm%20Pomodoro%20Timer%20App%20Mockup.png)
+
+Repository path:
+
+```text
+design/Calm Pomodoro Timer App Mockup.png
+```
+
+The reference establishes the product's intended character:
+
+- warm off-white background
+- generous breathing room
+- soft botanical greens
+- nearly black navy/charcoal text
+- large circular timer as the visual focus
+- rounded white cards
+- very light separators
+- restrained shadows
+- small uppercase section labels
+- rounded iOS-like controls
+- quiet nature imagery near the bottom of the timer screen
+
+Do not render the screenshot itself inside the app. It is a design reference only.
+
+---
+
+## 3. Design Principles
+
+### Calm before clever
+
+The interface should reduce cognitive load. Avoid decorative complexity, aggressive color, excessive animation, and crowded controls.
+
+### One dominant action
+
+On the Timer screen, the countdown and primary Start/Pause/Resume button must dominate. Everything else is secondary.
+
+### Soft structure
+
+Use spacing, grouped cards, subtle borders, and gentle tonal changes instead of heavy outlines or strong shadows.
+
+### Nature as an accent
+
+Botanical green and the landscape footer communicate calm. Nature elements should remain subtle and must never compete with the timer.
+
+### Familiar controls
+
+Switches, steppers, chevrons, and buttons should feel native and immediately understandable.
+
+### Scalable tokens
+
+Components consume semantic tokens. Avoid copying one-off hex values, border radii, and spacing numbers directly into screens.
+
+---
+
+## 4. Visual Direction Summary
+
+The default Light theme should feel like:
+
+- background: warm ivory, not pure gray
+- surfaces: soft white
+- text: deep charcoal with a slight navy cast
+- accent: desaturated forest/sage green
+- borders: barely visible warm gray
+- disabled/secondary UI: pale neutral gray
+- shadows: diffuse and low contrast
+
+Avoid:
+
+- saturated emerald green
+- pure black across large UI areas
+- blue default system accents
+- thick borders
+- sharp corners
+- glassmorphism
+- neon gradients
+- strong drop shadows
+
+---
+
+## 5. Color Tokens
+
+The following values are starting tokens derived visually from the reference. Fine-tuning by a few RGB values is acceptable after comparing on real devices.
+
+### Light theme
+
+```ts
+export const lightColors = {
+  canvas: '#F7F5F0',
+  canvasElevated: '#FAF9F6',
+  surface: '#FFFEFC',
+  surfaceSoft: '#F6F5F1',
+  surfacePressed: '#F0EFEA',
+
+  textPrimary: '#19212D',
+  textSecondary: '#737984',
+  textTertiary: '#969AA1',
+  textOnAccent: '#FFFFFF',
+
+  accent: '#5F9270',
+  accentStrong: '#4F7E5E',
+  accentSoft: '#DDE9DF',
+  accentMuted: '#86A98E',
+
+  ringTrack: '#DDDEDB',
+  divider: '#E8E7E3',
+  controlInactive: '#D9DBD9',
+  controlFill: '#F4F3EF',
+
+  shadow: 'rgba(35, 40, 35, 0.10)',
+  overlay: 'rgba(20, 24, 28, 0.28)',
+
+  success: '#5F9270',
+  warning: '#B38A4A',
+  error: '#B85E5E',
+} as const;
+```
+
+### Dark-ready semantic palette
+
+Dark mode is not defined by the reference image, so treat this as a scalable extension rather than a pixel-match target.
+
+```ts
+export const darkColors = {
+  canvas: '#141815',
+  canvasElevated: '#191E1A',
+  surface: '#202521',
+  surfaceSoft: '#262C27',
+  surfacePressed: '#2D342E',
+
+  textPrimary: '#F4F4EF',
+  textSecondary: '#B8BDB8',
+  textTertiary: '#8F9690',
+  textOnAccent: '#FFFFFF',
+
+  accent: '#78A986',
+  accentStrong: '#8AB796',
+  accentSoft: '#2B4031',
+  accentMuted: '#668D70',
+
+  ringTrack: '#343A35',
+  divider: '#343A35',
+  controlInactive: '#4A504B',
+  controlFill: '#2B302C',
+
+  shadow: 'rgba(0, 0, 0, 0.28)',
+  overlay: 'rgba(0, 0, 0, 0.50)',
+
+  success: '#78A986',
+  warning: '#C99B59',
+  error: '#D27777',
+} as const;
+```
+
+### Color usage rules
+
+- `canvas` fills screens.
+- `surface` fills cards and compact controls.
+- `accent` is the primary active green.
+- `accentStrong` is suitable for the primary button and pressed states.
+- `ringTrack` is the unfilled timer track.
+- `divider` is for internal settings-row separators.
+- Never use `textSecondary` for important action labels.
+- Avoid using error red unless there is a genuine destructive/error state.
+
+---
+
+## 6. Typography
+
+Use the system font stack for a lightweight native feel and to avoid unnecessary font assets.
+
+- iOS: system San Francisco family
+- Android: system sans-serif / Roboto-equivalent
+
+Do not force an iOS-only custom font on Android.
+
+Recommended type scale:
+
+```ts
+export const typography = {
+  displayTimer: {
+    fontSize: 64,
+    lineHeight: 70,
+    fontWeight: '400',
+    letterSpacing: -2.0,
+  },
+  screenTitle: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  appTitle: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
+    letterSpacing: 1.4,
+  },
+  body: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '400',
+  },
+  bodyMedium: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '500',
+  },
+  button: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '500',
+  },
+  caption: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
+  },
+  micro: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '400',
+  },
+} as const;
+```
+
+### Typography rules
+
+- Timer digits use tabular/monospaced numeric variants when available so the width does not jump each second.
+- Main headings are bold but not extra-bold.
+- Settings section labels are uppercase and letter-spaced.
+- Secondary text is visibly quieter, not simply smaller.
+- Avoid more than three font weights on one screen.
+
+---
+
+## 7. Spacing System
+
+Use a 4-point base grid.
+
+```ts
+export const spacing = {
+  0: 0,
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  7: 28,
+  8: 32,
+  10: 40,
+  12: 48,
+  16: 64,
+} as const;
+```
+
+Core layout defaults:
+
+- Screen horizontal padding: 24
+- Compact phone horizontal padding: 20
+- Gap between major Timer blocks: 24–32
+- Settings section gap: 24
+- Card internal horizontal padding: 16
+- Row vertical content padding: approximately 12–14
+
+Prefer reducing large decorative gaps on small screens before reducing touch targets.
+
+---
+
+## 8. Radius Tokens
+
+```ts
+export const radii = {
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 28,
+  pill: 999,
+} as const;
+```
+
+Usage:
+
+- Settings cards: `md` to `lg`
+- Primary timer button: `pill`
+- Reset button: `pill`
+- Compact stepper group: `sm`
+- Small plus/minus segments: `sm`
+
+Corners should feel soft but not toy-like.
+
+---
+
+## 9. Border and Divider Tokens
+
+```ts
+export const borders = {
+  hairline: 1,
+  control: 1,
+  timerRing: 12,
+} as const;
+```
+
+Rules:
+
+- Settings cards generally do not need a visible external border if surface contrast is sufficient.
+- Internal row separators use a single subtle hairline.
+- Timer ring stroke should visually resemble the thick, rounded ring in the reference.
+
+---
+
+## 10. Shadow System
+
+The reference uses extremely soft depth.
+
+Recommended shadow levels:
+
+### `shadow.none`
+
+Most cards can rely on surface contrast without a shadow.
+
+### `shadow.soft`
+
+Use sparingly for the primary button or floating circular control.
+
+Suggested React Native values:
+
+```ts
+const softShadow = {
+  shadowColor: '#232823',
+  shadowOpacity: 0.08,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 2,
+};
+```
+
+Do not stack multiple heavy shadows.
+
+---
+
+## 11. Iconography
+
+Prefer a single icon family throughout the app, such as Ionicons available through Expo vector icons.
+
+Suggested conceptual icons:
+
+- App identity: leaf
+- Settings: settings outline
+- Start: play
+- Pause: pause
+- Resume: play
+- Reset: refresh / arrow counter-clockwise
+- Navigation: chevron
+- Increment: plus
+- Decrement: minus
+
+Icon style:
+
+- mostly outline icons
+- rounded geometry
+- 1.5–2 px visual stroke equivalent
+- dark charcoal for neutral icons
+- white on primary green buttons
+- green for botanical decoration
+
+Avoid mixing multiple icon families unless a specific glyph is missing.
+
+---
+
+## 12. Timer Screen Layout
+
+### Safe-area shell
+
+- Background: `canvas`
+- Horizontal padding: 24
+- Top content begins below the safe area.
+- Center main content within a max width around 430 dp.
+
+### Header
+
+Visual structure:
+
+```text
+[leaf] Pomodoro                     [settings]
+       Focus today. A calmer tomorrow.
+```
+
+Suggested metrics:
+
+- Leaf: 28–30
+- App title: `appTitle`
+- Subtitle: 14–15, `textSecondary`
+- Settings icon touch target: at least 44x44
+- Visual icon size: approximately 26
+
+Header should feel aligned, airy, and not like a traditional navigation bar.
+
+### Timer ring block
+
+The ring is the dominant visual object.
+
+Recommended diameter:
+
+```ts
+const ringDiameter = clamp(screenWidth - 80, 250, 330);
+```
+
+Treat this as guidance; exact values should be verified on device.
+
+Within the ring:
+
+1. Small uppercase phase label
+2. Large countdown
+3. Decorative leaf mark below the digits
+
+Suggested placement:
+
+- Phase label approximately 40–55 dp above the timer baseline center
+- Timer vertically centered
+- Leaf approximately 50–65 dp below the timer baseline center
+
+Do not make the internal leaf interactive.
+
+### Ring styling
+
+- Track: `ringTrack`
+- Progress: `accent`
+- Stroke width: about 12–14 depending on diameter
+- Rounded stroke caps
+- Green progress starts at 12 o'clock
+- The reference includes a small circular marker near the top. If implemented, it should represent the progress endpoint, not remain static.
+
+### Primary actions
+
+Horizontal structure:
+
+```text
+[       Start / Pause / Resume       ]  [ reset ]
+```
+
+Primary button:
+
+- Height: 64–72
+- Width: flexible, approximately 230–260 on a 390-width phone
+- Radius: pill
+- Fill: `accentStrong`
+- Text: white
+- Play/pause icon: white
+- Internal gap: 12
+
+Reset button:
+
+- Square/circle: 60–68
+- Fill: `surfaceSoft`
+- Icon: `textPrimary`
+- Radius: pill
+
+Pressed state:
+
+- Primary: slightly darken or reduce opacity
+- Reset: use `surfacePressed`
+
+Do not use dramatic scale animations.
+
+### Round status card
+
+Structure:
+
+```text
+Round                  | Next
+1 of 4                  | Short Break · 5 min
+```
+
+Suggested metrics:
+
+- Width: full content width
+- Height: ~80
+- Radius: 18–20
+- Fill: `surface`
+- Internal padding: 16
+- Middle vertical separator: `divider`
+- Labels: caption/micro, `textSecondary`
+- Values: body/bodyMedium, `textPrimary`
+
+### Nature footer
+
+The reference shows layered misty hills/trees and a pale sun.
+
+Preferred implementation:
+
+- Create original simplified vector artwork using `react-native-svg`, or use a purpose-made local PNG/WebP asset.
+- Use muted sage/blue-green layers with low saturation.
+- Keep the footer behind content and non-interactive.
+- Fade into the background near its upper edge.
+- Crop gracefully across different phone heights.
+
+Do not crop this artwork directly out of the mockup image.
+
+---
+
+## 13. Settings Screen Layout
+
+### Screen shell
+
+- Background: `canvas`
+- Scroll view with safe-area padding
+- Horizontal padding: 20–24
+- Content max width: ~520 on large devices
+- Title aligned to the left
+
+### Screen title
+
+`Settings`
+
+- Use `screenTitle`
+- Top spacing should match the relaxed reference.
+- Do not use a huge generic navigation header.
+
+### Section label
+
+Examples:
+
+- TIMER DURATIONS
+- BEHAVIOR
+- NOTIFICATIONS
+- GOALS
+- APPEARANCE
+
+Style:
+
+- `sectionLabel`
+- Uppercase
+- `textSecondary`
+- Small bottom gap before card: 8
+
+### Settings card
+
+- Fill: `surface`
+- Radius: 16–18
+- Clip row separators to card bounds
+- Minimal/no external shadow
+
+### Settings row
+
+Default row height: 48–56 depending on subtitle content.
+
+Left side:
+
+- Title: 15–16, `textPrimary`
+- Optional subtitle: 12–13, `textSecondary`
+
+Right side may contain:
+
+- Stepper
+- Switch
+- Value + chevron
+
+Horizontal padding: 16.
+
+### Row separator
+
+- 1 px/hairline
+- `divider`
+- Inset to align with row text rather than always spanning the entire card width if that visually matches the target platform.
+
+---
+
+## 14. Stepper Component
+
+Reference structure:
+
+```text
+25 min      [ − | + ]
+```
+
+Visual specifications:
+
+- Current value is quiet secondary text.
+- Stepper shell uses `controlFill` / soft white-neutral.
+- Outer radius: 12
+- Two equal visual segments
+- Thin internal divider
+- Plus/minus icon: `textPrimary`
+
+Interaction:
+
+- Each action must have at least a 44x44 hit target.
+- Disabled controls use lower opacity and remain visually distinct.
+- Provide haptic feedback only if tasteful and platform-supported.
+
+Do not make plus/minus labels tiny just to imitate the screenshot exactly.
+
+---
+
+## 15. Switch Component
+
+Use native `Switch` unless a custom switch is required for fidelity.
+
+Target appearance:
+
+- Active track: `accent`
+- Inactive track: `controlInactive`
+- Thumb: white
+
+The reference switch is compact and rounded. Preserve native interaction behavior and accessibility.
+
+Do not create a custom switch that loses screen-reader semantics merely for pixel matching.
+
+---
+
+## 16. Theme Row / Selectable Value Row
+
+Structure:
+
+```text
+Theme                                Light  >
+```
+
+- Main title: `textPrimary`
+- Current value: `textSecondary`
+- Chevron: `textSecondary`
+- Entire row is tappable
+
+If theme choices are implemented, present a simple modal/action sheet with:
+
+- Light
+- Dark
+- System
+
+The default remains Light because the reference is Light.
+
+---
+
+## 17. Motion
+
+Motion should be quiet and purposeful.
+
+Recommended timings:
+
+- Button pressed feedback: 80–120 ms
+- Screen/control state transitions: 140–220 ms
+- Progress-ring updates: visually smooth enough to avoid jarring jumps, but do not animate continuously at 60 FPS just for the countdown
+
+Allowed motion:
+
+- subtle opacity
+- small scale on press (`~0.98`)
+- ring progress interpolation
+
+Avoid:
+
+- bouncing
+- spring-heavy motion
+- confetti
+- celebratory particle effects
+- long page transitions
+
+Respect reduced-motion preferences where possible.
+
+---
+
+## 18. Sound and Haptics Tone
+
+The app should feel calm even when sessions complete.
+
+Notification sound guidance:
+
+- soft chime
+- short duration
+- no harsh alarms
+
+Haptics:
+
+- light/medium completion pulse
+- optional subtle tap for stepper controls
+
+If `Silent` is enabled, app-triggered sound and vibration must be suppressed.
+
+---
+
+## 19. Ad Placement Design Rules
+
+Ads are monetization, not primary content.
+
+Visual rules:
+
+- Never place ads inside the timer ring.
+- Never place ads between the timer value and primary action.
+- Never allow an ad to cover Settings controls.
+- Reserve or gracefully allocate space so the interface does not jump dramatically when an ad loads.
+- Keep clear separation between ad content and app controls.
+
+Preferred hierarchy:
+
+1. Timer and controls
+2. Round/status information
+3. Decorative content
+4. Ad area
+
+On short screens, app functionality takes priority over decorative imagery. Reduce/crop the nature footer before compromising primary controls.
+
+---
+
+## 20. Responsive Rules
+
+### Width
+
+Base visual target: approximately 390–430 dp wide phone.
+
+For smaller devices:
+
+- Horizontal padding may reduce from 24 to 20.
+- Timer ring may shrink down to approximately 250 dp.
+- Primary action stays at least 56 dp high.
+- Timer digits may scale slightly but should remain the dominant text.
+
+For larger phones/tablets:
+
+- Do not expand all UI indefinitely.
+- Use a centered max-width column.
+- Timer ring max size approximately 330–350 dp.
+- Settings max content width approximately 520 dp.
+
+### Height
+
+If height is constrained:
+
+1. Reduce large vertical spacers.
+2. Crop or reduce decorative footer height.
+3. Slightly reduce ring diameter.
+4. Keep action controls accessible.
+
+Never hide Start/Pause because of decorative artwork.
+
+---
+
+## 21. Accessibility Rules
+
+Visual fidelity must not override basic accessibility.
+
+- Minimum touch area: ~44x44.
+- Keep normal body text at 15–16 whenever practical.
+- Do not rely only on green/gray to convey running/paused states; button text/icon must change too.
+- Ensure sufficient contrast for text.
+- Preserve screen-reader labels for icon-only controls.
+- Avoid clipping at increased font sizes.
+- Decorative images/icons should be hidden from accessibility unless they convey unique information.
+
+Timer announcement example:
+
+- Visual: `24:37`
+- Accessibility label: `24 minutes 37 seconds remaining in focus session`
+
+---
+
+## 22. Design Tokens — Consolidated Example
+
+A recommended starting point for `src/theme/tokens.ts`:
+
+```ts
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  base: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 32,
+  xxxl: 40,
+} as const;
+
+export const radii = {
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 28,
+  pill: 999,
+} as const;
+
+export const metrics = {
+  screenPadding: 24,
+  compactScreenPadding: 20,
+  controlMinHeight: 44,
+  settingsRowMinHeight: 52,
+  primaryButtonHeight: 68,
+  resetButtonSize: 66,
+  timerRingStroke: 13,
+  contentMaxWidth: 430,
+  settingsMaxWidth: 520,
+} as const;
+```
+
+Keep colors and typography in the same theme layer or split into dedicated files if preferred.
+
+---
+
+## 23. Component Visual States
+
+### Primary timer button
+
+Idle:
+
+- Accent fill
+- White text/icon
+- Label `Start`
+
+Running:
+
+- Accent fill
+- White pause icon
+- Label `Pause`
+
+Paused:
+
+- Accent fill
+- White play icon
+- Label `Resume`
+
+Disabled, if ever needed:
+
+- Muted fill
+- Reduced contrast
+- Do not use for normal timer state transitions
+
+### Reset button
+
+Default:
+
+- Soft neutral surface
+- Dark icon
+
+Pressed:
+
+- Slightly darker neutral background
+
+### Stepper
+
+Default:
+
+- Soft neutral control background
+- Dark glyphs
+
+Boundary disabled:
+
+- Glyph opacity reduced
+- Action disabled semantically
+
+### Switch
+
+On:
+
+- Green track
+- White thumb
+
+Off:
+
+- Neutral gray track
+- White thumb
+
+---
+
+## 24. Content Guidelines
+
+Use concise, calm copy.
+
+Preferred:
+
+- `Focus Session`
+- `Short Break`
+- `Long Break`
+- `Start`
+- `Pause`
+- `Resume`
+- `Round 1 of 4`
+- `Next`
+- `Focus today. A calmer tomorrow.`
+
+Avoid:
+
+- guilt-oriented copy
+- productivity pressure
+- excessive exclamation marks
+- gaming language
+- streak anxiety
+
+The app should encourage focus without shaming the user.
+
+---
+
+## 25. Visual QA Checklist
+
+Before accepting a UI implementation, compare it against the reference and verify:
+
+- Warm off-white background rather than generic white.
+- Header proportions match the reference's airy top section.
+- Timer ring is the largest visual element.
+- Timer digits are large, lightweight, and centered.
+- Green is muted/sage, not saturated.
+- Primary button is wide and pill-shaped.
+- Reset button is a soft neutral circle.
+- Status card is white with subtle internal division.
+- Settings cards are rounded and grouped.
+- Settings section labels are small uppercase captions.
+- Row separators are subtle.
+- Switches and steppers are compact but accessible.
+- Nature artwork remains understated.
+- No UI element visually fights the timer for attention.
+- Ads do not cover or interrupt primary interaction.
+
+---
+
+## 26. Design Decision Priority
+
+When a conflict arises, use this priority order:
+
+1. Correct timer behavior
+2. Accessibility and touch usability
+3. Clear information hierarchy
+4. Match the reference's overall visual language
+5. Pixel-level decorative fidelity
+
+This prevents brittle UI decisions made solely to imitate a single mockup.
+
+---
+
+## 27. Future Expansion Rules
+
+If the product grows later, extend the system rather than inventing new visual styles.
+
+Future screens should reuse:
+
+- existing screen padding
+- card surfaces
+- section labels
+- typography scale
+- green accent
+- rounded controls
+- subtle dividers
+- calm motion
+
+Potential future features such as statistics, tasks, or focus history should feel like the same product, not a separate design language.
+
+Do not add new colors, radii, or text styles unless existing tokens are genuinely insufficient.
