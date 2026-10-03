@@ -10,9 +10,10 @@ type TimerRingProps = {
   phaseLabel: string;
   time: string;
   progress: number;
+  timeAccessibilityLabel: string;
 };
 
-export function TimerRing({ diameter, phaseLabel, time, progress }: TimerRingProps) {
+export function TimerRing({ diameter, phaseLabel, time, progress, timeAccessibilityLabel }: TimerRingProps) {
   const { colors } = useAppTheme();
   const stroke = metrics.timerRingStroke;
   const radius = (diameter - stroke) / 2;
@@ -39,7 +40,7 @@ export function TimerRing({ diameter, phaseLabel, time, progress }: TimerRingPro
       <View style={styles.contents}>
         <Text style={[styles.phase, { color: colors.textSecondary }]}>{phaseLabel}</Text>
         <Text
-          accessibilityLabel="25 minutes remaining in focus session"
+          accessibilityLabel={timeAccessibilityLabel}
           style={[styles.time, { color: colors.textPrimary, fontSize: diameter < 265 ? 55 : typography.displayTimer.fontSize }]}
           adjustsFontSizeToFit
           numberOfLines={1}

@@ -9,11 +9,33 @@ import { RoundStatusCard } from '@/components/RoundStatusCard';
 import { TimerRing } from '@/components/TimerRing';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
+import { useSettings } from '@/features/settings/SettingsProvider';
+import { selectNextPhase } from '@/features/timer/timer.selectors';
+import { useTimer } from '@/features/timer/TimerProvider';
+import type { TimerPhase } from '@/features/timer/timer.types';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
+import { formatDuration } from '@/utils/formatDuration';
+
+const phaseLabels: Record<TimerPhase, string> = {
+  focus: 'Focus Session',
+  shortBreak: 'Short Break',
+  longBreak: 'Long Break',
+};
 
 export default function TimerScreen() {
   const { colors } = useAppTheme();
+  const { settings } = useSettings();
+  const { state, start, pause, resume, reset } = useTimer();
+  const remainingSeconds = state.remainingSeconds;
+  const time = formatDuration(remainingSeconds);
+  const progress = state.durationSeconds > 0
+    ? Math.min(1, Math.max(0, remainingSeconds / state.durationSeconds))
+    : 0;
+  const next = selectNextPhase(state, settings);
+  const buttonState = state.status === 'running' ? 'pause' : state.status === 'paused' ? 'resume' : 'start';
+  const buttonAction = state.status === 'running' ? pause : state.status === 'paused' ? resume : start;
+  const phaseLabel = phaseLabels[state.phase];
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const availableHeight = height - insets.top - insets.bottom;
@@ -56,25 +78,40 @@ export default function TimerScreen() {
 
         <View style={[styles.ringSlot, { minHeight: ringDiameter + (compact ? spacing.base : spacing.xxl) }]}>
           <View style={!compact && styles.lowerRing}>
-            <TimerRing diameter={ringDiameter} phaseLabel="FOCUS SESSION" time="25:00" progress={1} />
+            <TimerRing
+              diameter={ringDiameter}
+              phaseLabel={phaseLabel.toUpperCase()}
+              time={time}
+              progress={progress}
+              timeAccessibilityLabel={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining in ${phaseLabel.toLowerCase()}`}
+            />
           </View>
         </View>
 
         <View style={styles.actions}>
-          <PrimaryTimerButton state="start" accessibilityLabel="Start focus timer" />
+          <PrimaryTimerButton
+            state={buttonState}
+            onPress={buttonAction}
+            accessibilityLabel={`${buttonState === 'pause' ? 'Pause' : buttonState === 'resume' ? 'Resume' : 'Start'} ${phaseLabel.toLowerCase()} timer`}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Reset current timer"
-            accessibilityState={{ disabled: true }}
-            disabled
-            style={[styles.resetButton, { backgroundColor: colors.surfacePressed }]}
+            onPress={reset}
+            style={({ pressed }) => [styles.resetButton, { backgroundColor: colors.surfacePressed }, pressed && { opacity: 0.8 }]}
           >
             <AppIcon name="reset" size={27} color={colors.textPrimary} />
           </Pressable>
         </View>
 
         <View style={[styles.status, { marginTop: compact ? spacing.base : spacing.xxl }]}>
-          <RoundStatusCard compact={compactWidth} />
+          <RoundStatusCard
+            compact={compactWidth}
+            currentRound={state.currentRound}
+            roundsBeforeLongBreak={settings.roundsBeforeLongBreak}
+            nextPhaseLabel={phaseLabels[next.phase]}
+            nextDurationMinutes={next.durationSeconds / 60}
+          />
         </View>
       </ScrollView>
     </ScreenContainer>
