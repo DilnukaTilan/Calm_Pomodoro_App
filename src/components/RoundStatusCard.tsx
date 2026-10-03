@@ -1,0 +1,39 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { metrics, radii, spacing, typography } from '@/theme/tokens';
+import { useAppTheme } from '@/theme/useAppTheme';
+
+export function RoundStatusCard() {
+  const { colors } = useAppTheme();
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+      <View style={styles.column}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Round</Text>
+        <Text style={[styles.value, { color: colors.textPrimary }]}>1 of 4</Text>
+      </View>
+      <View style={[styles.separator, { backgroundColor: colors.divider }]} />
+      <View style={[styles.column, styles.nextColumn]}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Next</Text>
+        <Text style={[styles.value, { color: colors.textPrimary }]} numberOfLines={2}>Short Break · 5 min</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    width: '100%',
+    minHeight: 82,
+    borderRadius: radii.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: metrics.cardHorizontalPadding,
+    paddingVertical: spacing.base,
+  },
+  column: { flex: 1, minWidth: 0 },
+  nextColumn: { flex: 1.3, paddingLeft: spacing.xl },
+  label: typography.caption,
+  value: { ...typography.bodyMedium, marginTop: spacing.xs },
+  separator: { width: 1, alignSelf: 'stretch' },
+});

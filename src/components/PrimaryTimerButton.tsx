@@ -8,7 +8,7 @@ type TimerButtonState = 'start' | 'pause' | 'resume';
 
 type PrimaryTimerButtonProps = {
   state: TimerButtonState;
-  onPress: () => void;
+  onPress?: () => void;
   accessibilityLabel: string;
   label?: string;
   disabled?: boolean;
@@ -33,8 +33,8 @@ export function PrimaryTimerButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: disabled || !onPress }}
+      disabled={disabled || !onPress}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,

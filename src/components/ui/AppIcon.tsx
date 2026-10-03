@@ -2,7 +2,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { useAppTheme } from '@/theme/useAppTheme';
 
-type IconName = 'plus' | 'minus' | 'play' | 'pause' | 'chevron';
+type IconName = 'plus' | 'minus' | 'play' | 'pause' | 'chevron' | 'settings' | 'reset';
 
 const names = {
   plus: { ios: 'plus', android: 'add', web: 'add' },
@@ -10,6 +10,8 @@ const names = {
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   pause: { ios: 'pause.fill', android: 'pause', web: 'pause' },
   chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  reset: { ios: 'arrow.counterclockwise', android: 'refresh', web: 'refresh' },
 } as const;
 
 type AppIconProps = {

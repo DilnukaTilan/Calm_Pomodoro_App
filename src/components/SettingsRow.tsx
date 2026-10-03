@@ -13,6 +13,7 @@ type SettingsRowProps = {
   onPress?: () => void;
   accessibilityLabel?: string;
   showSeparator?: boolean;
+  showChevron?: boolean;
 };
 
 export function SettingsRow({
@@ -23,6 +24,7 @@ export function SettingsRow({
   onPress,
   accessibilityLabel,
   showSeparator = false,
+  showChevron = false,
 }: SettingsRowProps) {
   const { colors } = useAppTheme();
   const content = (
@@ -34,7 +36,7 @@ export function SettingsRow({
       {trailing ?? (value !== undefined ? (
         <View style={styles.valueGroup}>
           <Text style={[styles.value, { color: colors.textSecondary }]}>{value}</Text>
-          {onPress ? <AppIcon name="chevron" size={18} color={colors.textSecondary} /> : null}
+          {onPress || showChevron ? <AppIcon name="chevron" size={18} color={colors.textSecondary} /> : null}
         </View>
       ) : null)}
       {showSeparator ? <View style={[styles.separator, { backgroundColor: colors.divider }]} /> : null}
