@@ -46,3 +46,22 @@ test('saveSettings validates values and reports storage failure', async () => {
     async setItem() { throw new Error('storage full'); },
   }), false);
 });
+
+test('saved settings survive a fresh load through the storage adapter', async () => {
+  const values = new Map();
+  const storage = {
+    async getItem(key) { return values.get(key) ?? null; },
+    async setItem(key, value) { values.set(key, value); },
+  };
+  const updated = {
+    ...DEFAULT_SETTINGS,
+    focusMinutes: 35,
+    shortBreakMinutes: 12,
+    autoStartPomodoros: true,
+    notificationSound: 'none',
+    theme: 'system',
+  };
+
+  assert.equal(await saveSettings(updated, storage), true);
+  assert.deepEqual(await loadSettings(storage), updated);
+});

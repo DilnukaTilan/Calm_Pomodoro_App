@@ -1,40 +1,51 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 
 import { SettingsRow } from '@/components/SettingsRow';
 import { SettingsSection } from '@/components/SettingsSection';
 import { StepperControl } from '@/components/StepperControl';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
-import { metrics, spacing, typography } from '@/theme/tokens';
+import { useSettings } from '@/features/settings/SettingsProvider';
+import { metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 
-const initialDurations = {
-  focus: 25,
-  shortBreak: 5,
-  longBreak: 15,
-  rounds: 4,
-  dailyGoal: 8,
-};
+type ChoiceSetting = 'notificationSound' | 'theme';
 
-type DurationKey = keyof typeof initialDurations;
+const soundChoices = [
+  { value: 'chime', label: 'Chime' },
+  { value: 'none', label: 'None' },
+] as const;
+
+const themeChoices = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+] as const;
 
 export default function SettingsScreen() {
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
-  const [values, setValues] = useState(initialDurations);
-  const [autoStartBreaks, setAutoStartBreaks] = useState(true);
-  const [autoStartPomodoros, setAutoStartPomodoros] = useState(false);
-  const [keepPhoneAwake, setKeepPhoneAwake] = useState(true);
-  const [vibration, setVibration] = useState(true);
-  const [silent, setSilent] = useState(false);
-
-  const setValue = (key: DurationKey, value: number) => {
-    setValues((current) => ({ ...current, [key]: value }));
-  };
+  const { settings, isLoaded, updateSetting } = useSettings();
+  const [selection, setSelection] = useState<ChoiceSetting | null>(null);
 
   const switchColors = { false: colors.controlInactive, true: colors.accent };
   const horizontalPadding = width <= 350 ? metrics.compactScreenPadding : metrics.screenPadding;
+
+  // The route is mounted immediately; wait for storage before showing editable defaults.
+  if (!isLoaded) return null;
+
+  const choices = selection === 'notificationSound' ? soundChoices : themeChoices;
+  const selectedValue = selection === 'notificationSound' ? settings.notificationSound : settings.theme;
+
+  const chooseValue = (value: string) => {
+    if (selection === 'notificationSound' && (value === 'chime' || value === 'none')) {
+      updateSetting('notificationSound', value);
+    } else if (selection === 'theme' && (value === 'light' || value === 'dark' || value === 'system')) {
+      updateSetting('theme', value);
+    }
+    setSelection(null);
+  };
 
   return (
     <ScreenContainer width="settings" style={{ paddingHorizontal: horizontalPadding }}>
@@ -57,51 +68,73 @@ export default function SettingsScreen() {
 
         <SettingsSection title="Timer Durations">
           <SettingsRow title="Focus duration" showSeparator trailing={
-            <StepperControl value={values.focus} valueLabel={`${values.focus} min`} min={5} max={120} step={5} accessibilityLabel="focus duration" onChange={(value) => setValue('focus', value)} />
+            <StepperControl value={settings.focusMinutes} valueLabel={`${settings.focusMinutes} min`} min={5} max={120} step={5} accessibilityLabel="focus duration" onChange={(value) => updateSetting('focusMinutes', value)} />
           } />
           <SettingsRow title="Short break" showSeparator trailing={
-            <StepperControl value={values.shortBreak} valueLabel={`${values.shortBreak} min`} min={1} max={30} accessibilityLabel="short break" onChange={(value) => setValue('shortBreak', value)} />
+            <StepperControl value={settings.shortBreakMinutes} valueLabel={`${settings.shortBreakMinutes} min`} min={1} max={30} step={1} accessibilityLabel="short break" onChange={(value) => updateSetting('shortBreakMinutes', value)} />
           } />
           <SettingsRow title="Long break" showSeparator trailing={
-            <StepperControl value={values.longBreak} valueLabel={`${values.longBreak} min`} min={5} max={60} step={5} accessibilityLabel="long break" onChange={(value) => setValue('longBreak', value)} />
+            <StepperControl value={settings.longBreakMinutes} valueLabel={`${settings.longBreakMinutes} min`} min={5} max={60} step={5} accessibilityLabel="long break" onChange={(value) => updateSetting('longBreakMinutes', value)} />
           } />
           <SettingsRow title="Rounds before long break" trailing={
-            <StepperControl value={values.rounds} min={1} max={10} accessibilityLabel="rounds before long break" onChange={(value) => setValue('rounds', value)} />
+            <StepperControl value={settings.roundsBeforeLongBreak} min={1} max={10} step={1} accessibilityLabel="rounds before long break" onChange={(value) => updateSetting('roundsBeforeLongBreak', value)} />
           } />
         </SettingsSection>
 
         <SettingsSection title="Behavior">
           <SettingsRow title="Auto-start breaks" showSeparator trailing={
-            <Switch accessibilityLabel="Auto-start breaks" value={autoStartBreaks} onValueChange={setAutoStartBreaks} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+            <Switch accessibilityLabel="Auto-start breaks" value={settings.autoStartBreaks} onValueChange={(value) => updateSetting('autoStartBreaks', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
           <SettingsRow title="Auto-start Pomodoros" showSeparator trailing={
-            <Switch accessibilityLabel="Auto-start Pomodoros" value={autoStartPomodoros} onValueChange={setAutoStartPomodoros} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+            <Switch accessibilityLabel="Auto-start Pomodoros" value={settings.autoStartPomodoros} onValueChange={(value) => updateSetting('autoStartPomodoros', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
           <SettingsRow title="Keep phone awake" trailing={
-            <Switch accessibilityLabel="Keep phone awake" value={keepPhoneAwake} onValueChange={setKeepPhoneAwake} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+            <Switch accessibilityLabel="Keep phone awake" value={settings.keepAwake} onValueChange={(value) => updateSetting('keepAwake', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
         </SettingsSection>
 
         <SettingsSection title="Notifications">
-          <SettingsRow title="Notification sound" value="Chime" showChevron showSeparator />
+          <SettingsRow title="Notification sound" value={settings.notificationSound === 'chime' ? 'Chime' : 'None'} onPress={() => setSelection('notificationSound')} showChevron showSeparator />
           <SettingsRow title="Vibration" showSeparator trailing={
-            <Switch accessibilityLabel="Vibration" value={vibration} onValueChange={setVibration} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+            <Switch accessibilityLabel="Vibration" value={settings.vibration} onValueChange={(value) => updateSetting('vibration', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
           <SettingsRow title="Silent" trailing={
-            <Switch accessibilityLabel="Silent" value={silent} onValueChange={setSilent} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+            <Switch accessibilityLabel="Silent" value={settings.silent} onValueChange={(value) => updateSetting('silent', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
         </SettingsSection>
 
         <SettingsSection title="Goals">
           <SettingsRow title="Daily goal" subtitle="Target number of focus sessions" trailing={
-            <StepperControl value={values.dailyGoal} min={1} max={20} accessibilityLabel="daily goal" onChange={(value) => setValue('dailyGoal', value)} />
+            <StepperControl value={settings.dailyGoal} min={1} max={20} step={1} accessibilityLabel="daily goal" onChange={(value) => updateSetting('dailyGoal', value)} />
           } />
         </SettingsSection>
 
         <SettingsSection title="Appearance">
-          <SettingsRow title="Theme" value="Light" showChevron />
+          <SettingsRow title="Theme" value={settings.theme.charAt(0).toUpperCase() + settings.theme.slice(1)} onPress={() => setSelection('theme')} showChevron />
         </SettingsSection>
       </ScrollView>
+      <Modal transparent visible={selection !== null} animationType="fade" onRequestClose={() => setSelection(null)}>
+        <View style={styles.modalRoot}>
+          <Pressable accessibilityLabel="Close choices" style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]} onPress={() => setSelection(null)} />
+          <View style={[styles.choiceCard, { backgroundColor: colors.surface }]}>
+            <Text accessibilityRole="header" style={[styles.choiceTitle, { color: colors.textPrimary }]}>
+              {selection === 'notificationSound' ? 'Notification sound' : 'Theme'}
+            </Text>
+            {choices.map((choice) => (
+              <Pressable
+                key={choice.value}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedValue === choice.value }}
+                onPress={() => chooseValue(choice.value)}
+                style={({ pressed }) => [styles.choiceRow, pressed && { backgroundColor: colors.surfacePressed }]}
+              >
+                <Text style={[styles.choiceText, { color: colors.textPrimary }]}>{choice.label}</Text>
+                {selectedValue === choice.value ? <Text style={[styles.choiceMark, { color: colors.accent }]}>✓</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 }
@@ -118,4 +151,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backGlyph: { fontSize: 34, lineHeight: 40, marginTop: -spacing.xs },
+  modalRoot: { flex: 1, justifyContent: 'center', paddingHorizontal: metrics.screenPadding },
+  modalBackdrop: StyleSheet.absoluteFill,
+  choiceCard: { width: '100%', maxWidth: metrics.settingsMaxWidth, alignSelf: 'center', borderRadius: radii.md, padding: spacing.base },
+  choiceTitle: { ...typography.bodyMedium, marginBottom: spacing.sm },
+  choiceRow: { minHeight: metrics.controlMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.sm, borderRadius: radii.sm },
+  choiceText: typography.body,
+  choiceMark: typography.bodyMedium,
 });

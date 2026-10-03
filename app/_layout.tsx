@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SettingsProvider } from '@/features/settings/SettingsProvider';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { useAppTheme } from '@/theme/useAppTheme';
 
@@ -18,9 +19,11 @@ function AppStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <AppStack />
-      </ThemeProvider>
+      <SettingsProvider>
+        <ThemeProvider>
+          <AppStack />
+        </ThemeProvider>
+      </SettingsProvider>
     </SafeAreaProvider>
   );
 }
