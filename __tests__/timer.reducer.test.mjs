@@ -63,6 +63,32 @@ test('a pause after the deadline completes rather than preserving extra time', (
   assert.equal(completed.remainingSeconds, 0);
 });
 
+test('a delayed foreground tick catches up from the original deadline', () => {
+  const started = timerReducer(createInitialTimerState(settings), { type: 'START', nowMs: 10_000 });
+  const afterBackground = timerReducer(started, { type: 'TICK', nowMs: 1_000_250 });
+  assert.equal(afterBackground.remainingSeconds, 510);
+  assert.equal(afterBackground.endAtMs, 1_510_000);
+
+  const expired = timerReducer(afterBackground, { type: 'TICK', nowMs: 1_510_001 });
+  assert.equal(expired.status, 'completed');
+  assert.equal(expired.remainingSeconds, 0);
+});
+
+test('each phase transition is handled once even after repeated completion dispatches', () => {
+  const started = timerReducer(createInitialTimerState(settings), { type: 'START', nowMs: 0 });
+  const expiredFocus = timerReducer(started, { type: 'TICK', nowMs: 1_500_000 });
+  const breakRunning = timerReducer(expiredFocus, { type: 'COMPLETE', nowMs: 1_500_000, settings });
+  assert.equal(breakRunning.phase, 'shortBreak');
+  assert.equal(breakRunning.currentRound, 1);
+  assert.equal(timerReducer(breakRunning, { type: 'COMPLETE', nowMs: 1_500_001, settings }), breakRunning);
+
+  const expiredBreak = timerReducer(breakRunning, { type: 'TICK', nowMs: 1_800_000 });
+  const nextFocus = timerReducer(expiredBreak, { type: 'COMPLETE', nowMs: 1_800_000, settings });
+  assert.equal(nextFocus.phase, 'focus');
+  assert.equal(nextFocus.currentRound, 2);
+  assert.equal(timerReducer(nextFocus, { type: 'COMPLETE', nowMs: 1_800_001, settings }), nextFocus);
+});
+
 test('focus completion chooses short or long break and applies auto-start', () => {
   const shortBreak = timerReducer(completedState('focus', 1), { type: 'COMPLETE', nowMs: 10, settings });
   assert.equal(shortBreak.phase, 'shortBreak');
