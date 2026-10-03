@@ -1,0 +1,14 @@
+export interface PomodoroSettings {
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  roundsBeforeLongBreak: number;
+  autoStartBreaks: boolean;
+  autoStartPomodoros: boolean;
+  keepAwake: boolean;
+  notificationSound: 'chime' | 'none';
+  vibration: boolean;
+  silent: boolean;
+  dailyGoal: number;
+  theme: 'light' | 'dark' | 'system';
+}
