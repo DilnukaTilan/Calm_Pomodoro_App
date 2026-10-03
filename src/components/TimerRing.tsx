@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { BotanicalLeaf } from '@/components/BotanicalLeaf';
-import { borders, typography } from '@/theme/tokens';
+import { metrics, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 type TimerRingProps = {
@@ -14,7 +14,7 @@ type TimerRingProps = {
 
 export function TimerRing({ diameter, phaseLabel, time, progress }: TimerRingProps) {
   const { colors } = useAppTheme();
-  const stroke = borders.timerRing;
+  const stroke = metrics.timerRingStroke;
   const radius = (diameter - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const remainingRatio = Math.max(0, Math.min(1, progress));

@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { borders, metrics, spacing, typography } from '@/theme/tokens';
-import { useAppTheme } from '@/theme/useAppTheme';
+import { AppIcon } from "@/components/ui/AppIcon";
+import { borders, metrics, spacing, typography } from "@/theme/tokens";
+import { useAppTheme } from "@/theme/useAppTheme";
 
 type SettingsRowProps = {
   title: string;
@@ -30,16 +30,29 @@ export function SettingsRow({
   const content = (
     <>
       <View style={styles.copy}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
-        {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text> : null}
+        <Text style={[styles.title, { color: colors.textPrimary }]}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
-      {trailing ?? (value !== undefined ? (
-        <View style={styles.valueGroup}>
-          <Text style={[styles.value, { color: colors.textSecondary }]}>{value}</Text>
-          {onPress || showChevron ? <AppIcon name="chevron" size={18} color={colors.textSecondary} /> : null}
-        </View>
-      ) : null)}
-      {showSeparator ? <View style={[styles.separator, { backgroundColor: colors.divider }]} /> : null}
+      {trailing ??
+        (value !== undefined ? (
+          <View style={styles.valueGroup}>
+            <Text style={[styles.value, { color: colors.textSecondary }]}>
+              {value}
+            </Text>
+            {onPress || showChevron ? (
+              <AppIcon name="chevron" size={18} color={colors.textSecondary} />
+            ) : null}
+          </View>
+        ) : null)}
+      {showSeparator ? (
+        <View style={[styles.separator, { backgroundColor: colors.divider }]} />
+      ) : null}
     </>
   );
 
@@ -47,7 +60,9 @@ export function SettingsRow({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? `${title}${value ? `, ${value}` : ''}`}
+        accessibilityLabel={
+          accessibilityLabel ?? `${title}${value ? `, ${value}` : ""}`
+        }
         onPress={onPress}
         style={({ pressed }) => [
           styles.row,
@@ -66,18 +81,18 @@ const styles = StyleSheet.create({
   row: {
     minHeight: metrics.settingsRowMinHeight,
     paddingHorizontal: metrics.cardHorizontalPadding,
-    paddingVertical: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.sm,
   },
   copy: { flex: 1, minWidth: 0 },
   title: typography.body,
   subtitle: { ...typography.caption, marginTop: spacing.xs },
-  valueGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  valueGroup: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   value: typography.body,
   separator: {
-    position: 'absolute',
+    position: "absolute",
     left: metrics.cardHorizontalPadding,
     right: metrics.cardHorizontalPadding,
     bottom: 0,

@@ -18,7 +18,8 @@ export default function TimerScreen() {
   const insets = useSafeAreaInsets();
   const availableHeight = height - insets.top - insets.bottom;
   const compact = availableHeight < 690;
-  const horizontalPadding = width <= 350 ? metrics.compactScreenPadding : metrics.screenPadding;
+  const compactWidth = width <= 350;
+  const horizontalPadding = compactWidth ? metrics.compactScreenPadding : metrics.screenPadding;
   const widthDiameter = Math.max(metrics.timerRingMinDiameter, Math.min(metrics.timerRingMaxDiameter, width - 80));
   const ringDiameter = Math.min(widthDiameter, Math.max(230, availableHeight - 390));
   const footerHeight = compact ? 90 : 140;
@@ -39,8 +40,8 @@ export default function TimerScreen() {
               <BotanicalLeaf size={30} />
             </View>
             <View style={styles.brandCopy}>
-              <Text style={[styles.title, { color: colors.textPrimary }]}>Pomodoro</Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Focus today. A calmer tomorrow.</Text>
+              <Text style={[styles.title, compactWidth && styles.compactTitle, { color: colors.textPrimary }]}>Pomodoro</Text>
+              <Text style={[styles.subtitle, compactWidth && styles.compactSubtitle, { color: colors.textSecondary }]}>Focus today. A calmer tomorrow.</Text>
             </View>
           </View>
           <Pressable
@@ -54,7 +55,9 @@ export default function TimerScreen() {
         </View>
 
         <View style={[styles.ringSlot, { minHeight: ringDiameter + (compact ? spacing.base : spacing.xxl) }]}>
-          <TimerRing diameter={ringDiameter} phaseLabel="FOCUS SESSION" time="25:00" progress={1} />
+          <View style={!compact && styles.lowerRing}>
+            <TimerRing diameter={ringDiameter} phaseLabel="FOCUS SESSION" time="25:00" progress={1} />
+          </View>
         </View>
 
         <View style={styles.actions}>
@@ -64,14 +67,14 @@ export default function TimerScreen() {
             accessibilityLabel="Reset current timer"
             accessibilityState={{ disabled: true }}
             disabled
-            style={[styles.resetButton, { backgroundColor: colors.surfaceSoft }]}
+            style={[styles.resetButton, { backgroundColor: colors.surfacePressed }]}
           >
             <AppIcon name="reset" size={27} color={colors.textPrimary} />
           </Pressable>
         </View>
 
         <View style={[styles.status, { marginTop: compact ? spacing.base : spacing.xxl }]}>
-          <RoundStatusCard />
+          <RoundStatusCard compact={compactWidth} />
         </View>
       </ScrollView>
     </ScreenContainer>
@@ -87,7 +90,9 @@ const styles = StyleSheet.create({
   headerLeaf: { marginTop: spacing.xs, marginRight: spacing.sm },
   brandCopy: { flex: 1, minWidth: 0 },
   title: typography.appTitle,
-  subtitle: { ...typography.caption, fontSize: 14, lineHeight: 20, marginTop: spacing.xs },
+  compactTitle: typography.compactAppTitle,
+  subtitle: { ...typography.appSubtitle, marginTop: spacing.xs },
+  compactSubtitle: typography.compactAppSubtitle,
   settingsButton: {
     width: metrics.controlMinHeight,
     height: metrics.controlMinHeight,
@@ -96,6 +101,7 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   ringSlot: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  lowerRing: { transform: [{ translateY: spacing.base }] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.base },
   resetButton: {
     width: metrics.resetButtonSize,
