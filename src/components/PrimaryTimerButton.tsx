@@ -44,8 +44,8 @@ export function PrimaryTimerButton({
         disabled && styles.disabled,
       ]}
     >
-      <AppIcon name={state === 'pause' ? 'pause' : 'play'} size={24} color={colors.textOnAccent} />
-      <Text style={[styles.label, { color: colors.textOnAccent }]}>{label}</Text>
+      <AppIcon name={state === 'pause' ? 'pause' : 'play'} size={24} color={colors.primaryActionText} />
+      <Text style={[styles.label, { color: colors.primaryActionText }]}>{label}</Text>
     </Pressable>
   );
 }
