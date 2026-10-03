@@ -3,6 +3,12 @@ import test from 'node:test';
 
 import { DEFAULT_SETTINGS } from '../src/features/settings/settings.defaults.ts';
 import { loadSettings, saveSettings, SETTINGS_STORAGE_KEY } from '../src/lib/storage.ts';
+import { createDailyProgress } from '../src/lib/date.ts';
+import { createInitialTimerState, timerReducer } from '../src/features/timer/timer.reducer.ts';
+import {
+  DAILY_PROGRESS_STORAGE_KEY, TIMER_RUNTIME_STORAGE_KEY,
+  loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime,
+} from '../src/lib/storage.ts';
 
 test('loadSettings validates stored data and uses the versioned key', async () => {
   const storage = {
@@ -64,4 +70,23 @@ test('saved settings survive a fresh load through the storage adapter', async ()
 
   assert.equal(await saveSettings(updated, storage), true);
   assert.deepEqual(await loadSettings(storage), updated);
+});
+
+test('daily progress and runtime use versioned keys and survive reload', async () => {
+  const values = new Map();
+  const storage = {
+    async getItem(key) { return values.get(key) ?? null; },
+    async setItem(key, value) { values.set(key, value); },
+  };
+  const date = new Date(2026, 9, 4);
+  const progress = { ...createDailyProgress(date), completedFocusSessions: 2, lastCompletedFocusId: 'focus-2' };
+  const running = timerReducer(createInitialTimerState(DEFAULT_SETTINGS), {
+    type: 'START', nowMs: 1_000, sessionId: 'focus-3',
+  });
+  assert.equal(await saveDailyProgress(progress, storage), true);
+  assert.equal(await saveTimerRuntime(running, storage), true);
+  assert.ok(values.has(DAILY_PROGRESS_STORAGE_KEY));
+  assert.ok(values.has(TIMER_RUNTIME_STORAGE_KEY));
+  assert.deepEqual(await loadDailyProgress(date, storage), progress);
+  assert.equal((await loadTimerRuntime(DEFAULT_SETTINGS, 501_000, storage)).remainingSeconds, 1000);
 });

@@ -12,6 +12,8 @@ export function createInitialTimerState(settings: PomodoroSettings): TimerState 
     remainingMs: durationSeconds * 1000,
     durationSeconds,
     endAtMs: null,
+    completedAtMs: null,
+    sessionId: null,
     completionHandled: false,
   };
 }
@@ -24,13 +26,15 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
         ...state,
         status: 'running',
         endAtMs: action.nowMs + state.remainingMs,
+        completedAtMs: null,
+        sessionId: action.sessionId ?? String(action.nowMs),
         completionHandled: false,
       };
 
     case 'PAUSE':
       if (state.status !== 'running' || state.endAtMs === null) return state;
       if (action.nowMs >= state.endAtMs) {
-        return { ...state, status: 'completed', remainingSeconds: 0, remainingMs: 0, endAtMs: null, completionHandled: false };
+        return { ...state, status: 'completed', remainingSeconds: 0, remainingMs: 0, completedAtMs: state.endAtMs, endAtMs: null, completionHandled: false };
       }
       return {
         ...state,
@@ -47,7 +51,7 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
     case 'TICK':
       if (state.status !== 'running' || state.endAtMs === null) return state;
       if (action.nowMs >= state.endAtMs) {
-        return { ...state, status: 'completed', remainingSeconds: 0, remainingMs: 0, endAtMs: null, completionHandled: false };
+        return { ...state, status: 'completed', remainingSeconds: 0, remainingMs: 0, completedAtMs: state.endAtMs, endAtMs: null, completionHandled: false };
       }
       return {
         ...state,
@@ -68,6 +72,8 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
         remainingMs: durationSeconds * 1000,
         durationSeconds,
         endAtMs: autoStart ? action.nowMs + durationSeconds * 1000 : null,
+        completedAtMs: null,
+        sessionId: autoStart ? `${action.nowMs}:${next.phase}:${next.currentRound}` : null,
         completionHandled: true,
       };
     }
@@ -81,6 +87,8 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
         remainingMs: durationSeconds * 1000,
         durationSeconds,
         endAtMs: null,
+        completedAtMs: null,
+        sessionId: null,
         completionHandled: false,
       };
     }
@@ -91,5 +99,8 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
       const durationSeconds = getPhaseDurationSeconds(state.phase, action.settings);
       return { ...state, currentRound, remainingSeconds: durationSeconds, remainingMs: durationSeconds * 1000, durationSeconds };
     }
+
+    case 'RESTORE':
+      return action.state;
   }
 }

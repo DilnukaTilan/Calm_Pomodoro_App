@@ -13,14 +13,17 @@ export interface TimerState {
   /** Duration captured when this phase began, so later settings edits cannot change its progress. */
   durationSeconds: number;
   endAtMs: number | null;
+  completedAtMs: number | null;
+  sessionId: string | null;
   completionHandled: boolean;
 }
 
 export type TimerAction =
-  | { type: 'START'; nowMs: number }
+  | { type: 'START'; nowMs: number; sessionId?: string }
   | { type: 'PAUSE'; nowMs: number }
   | { type: 'RESUME'; nowMs: number }
   | { type: 'TICK'; nowMs: number }
   | { type: 'COMPLETE'; nowMs: number; settings: PomodoroSettings }
   | { type: 'RESET'; settings: PomodoroSettings }
+  | { type: 'RESTORE'; state: TimerState }
   | { type: 'SETTINGS_CHANGED'; settings: PomodoroSettings };

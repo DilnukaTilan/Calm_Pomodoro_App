@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { createDailyProgress, recordFocusCompletion, rollDailyProgress } from '../../lib/date';
+import { loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime } from '../../lib/storage';
 import type { PomodoroSettings } from '../settings/settings.types';
 import { createInitialTimerState, timerReducer } from './timer.reducer';
 import type { TimerState } from './timer.types';
 
 export interface PomodoroTimerRuntime {
   state: TimerState;
+  isLoaded: boolean;
   start: () => void;
   pause: () => void;
   resume: () => void;
@@ -16,7 +19,32 @@ export interface PomodoroTimerRuntime {
 /** Coordinates the pure timer reducer with the device clock and app lifecycle. */
 export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRuntime {
   const [state, dispatch] = useReducer(timerReducer, settings, createInitialTimerState);
+  const [isLoaded, setIsLoaded] = useState(false);
   const previousSettings = useRef(settings);
+  const stateRef = useRef(state);
+  const dailyProgress = useRef(createDailyProgress(new Date()));
+  const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const completionInFlight = useRef<string | null>(null);
+
+  useEffect(() => { stateRef.current = state; }, [state]);
+
+  const enqueueWrite = useCallback((work: () => Promise<unknown>) => {
+    writeQueue.current = writeQueue.current.then(work, work);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([loadDailyProgress(new Date()), loadTimerRuntime(settings, Date.now())]).then(([progress, restored]) => {
+      if (!active) return;
+      dailyProgress.current = progress;
+      dispatch({ type: 'RESTORE', state: restored });
+      setIsLoaded(true);
+      enqueueWrite(() => saveDailyProgress(progress));
+    });
+    return () => { active = false; };
+    // Settings are already loaded before this hook mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (previousSettings.current === settings) return;
@@ -25,30 +53,70 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   }, [settings]);
 
   useEffect(() => {
-    if (state.status !== 'running') return;
+    if (!isLoaded || state.status !== 'running') return;
 
     // The interval only refreshes state; the reducer reads the absolute deadline.
     const interval = setInterval(() => dispatch({ type: 'TICK', nowMs: Date.now() }), 1000);
     return () => clearInterval(interval);
-  }, [state.status]);
+  }, [isLoaded, state.status]);
+
+  const persistKey = [state.phase, state.status, state.currentRound, state.durationSeconds,
+    state.endAtMs, state.completedAtMs, state.sessionId,
+    state.status === 'paused' ? state.remainingMs : 0].join('|');
+
+  useEffect(() => {
+    if (!isLoaded || stateRef.current.status === 'completed') return;
+    const snapshot = stateRef.current;
+    enqueueWrite(() => saveTimerRuntime(snapshot));
+  }, [isLoaded, persistKey, enqueueWrite]);
+
+  const refreshDailyProgress = useCallback(() => {
+    const next = rollDailyProgress(dailyProgress.current, new Date());
+    if (next === dailyProgress.current) return;
+    dailyProgress.current = next;
+    enqueueWrite(() => saveDailyProgress(next));
+  }, [enqueueWrite]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (appState) => {
       if (appState === 'active') dispatch({ type: 'TICK', nowMs: Date.now() });
+      if (appState === 'active') refreshDailyProgress();
     });
     return () => subscription.remove();
-  }, []);
+  }, [refreshDailyProgress]);
 
   useEffect(() => {
-    if (state.status === 'completed' && !state.completionHandled) {
-      dispatch({ type: 'COMPLETE', nowMs: Date.now(), settings });
-    }
-  }, [state.status, state.completionHandled, settings]);
+    if (!isLoaded) return;
+    const interval = setInterval(refreshDailyProgress, 60_000);
+    return () => clearInterval(interval);
+  }, [isLoaded, refreshDailyProgress]);
 
-  const start = useCallback(() => dispatch({ type: 'START', nowMs: Date.now() }), []);
+  useEffect(() => {
+    if (!isLoaded || state.status !== 'completed' || state.completionHandled || !state.sessionId) return;
+    if (completionInFlight.current === state.sessionId) return;
+    completionInFlight.current = state.sessionId;
+    const completed = state;
+    enqueueWrite(async () => {
+      // Commit the pending completion before the count, then the next phase. A restart
+      // at either boundary replays safely using the stored session ID.
+      await saveTimerRuntime(completed);
+      if (completed.phase === 'focus') {
+        const completedAt = new Date(completed.completedAtMs ?? Date.now());
+        const next = rollDailyProgress(
+          recordFocusCompletion(dailyProgress.current, completedAt, completed.sessionId!), new Date(),
+        );
+        dailyProgress.current = next;
+        await saveDailyProgress(next);
+      }
+      dispatch({ type: 'COMPLETE', nowMs: Date.now(), settings });
+    });
+  }, [isLoaded, state, settings, enqueueWrite]);
+
+  const start = useCallback(() => dispatch({ type: 'START', nowMs: Date.now(),
+    sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}` }), []);
   const pause = useCallback(() => dispatch({ type: 'PAUSE', nowMs: Date.now() }), []);
   const resume = useCallback(() => dispatch({ type: 'RESUME', nowMs: Date.now() }), []);
   const reset = useCallback(() => dispatch({ type: 'RESET', settings }), [settings]);
 
-  return { state, start, pause, resume, reset };
+  return { state, isLoaded, start, pause, resume, reset };
 }

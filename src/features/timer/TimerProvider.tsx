@@ -6,9 +6,14 @@ import { usePomodoroTimer, type PomodoroTimerRuntime } from './usePomodoroTimer'
 const TimerContext = createContext<PomodoroTimerRuntime | null>(null);
 
 export function TimerProvider({ children }: PropsWithChildren) {
-  const { settings } = useSettings();
-  const timer = usePomodoroTimer(settings);
+  const { settings, isLoaded } = useSettings();
+  if (!isLoaded) return null;
+  return <LoadedTimerProvider settings={settings}>{children}</LoadedTimerProvider>;
+}
 
+function LoadedTimerProvider({ children, settings }: PropsWithChildren<{ settings: ReturnType<typeof useSettings>['settings'] }>) {
+  const timer = usePomodoroTimer(settings);
+  if (!timer.isLoaded) return null;
   return <TimerContext.Provider value={timer}>{children}</TimerContext.Provider>;
 }
 
