@@ -22,6 +22,7 @@ test('loadSettings validates stored data and uses the versioned key', async () =
   assert.deepEqual(await loadSettings(storage), {
     ...DEFAULT_SETTINGS,
     focusMinutes: 120,
+    vibration: false,
     silent: true,
     theme: 'dark',
   });

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { createDailyProgress, recordFocusCompletion, rollDailyProgress } from '../../lib/date';
+import { playCompletionHaptic } from '../../lib/haptics';
+import { shouldVibrateOnCompletion } from '../../lib/notification.logic';
 import { syncTimerCompletionNotification } from '../../lib/notifications';
 import { loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime } from '../../lib/storage';
 import type { PomodoroSettings } from '../settings/settings.types';
@@ -27,6 +29,8 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   const dailyProgress = useRef(createDailyProgress(new Date()));
   const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
   const completionInFlight = useRef<string | null>(null);
+  const foregroundCompletionId = useRef<string | null>(null);
+  const foregroundSinceMs = useRef(AppState.currentState === 'active' ? 0 : Number.POSITIVE_INFINITY);
   const promptForNotificationsOnStart = useRef(false);
   const notificationPermissionCheckedOnStart = useRef(false);
 
@@ -60,7 +64,15 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     if (!isLoaded || !isForeground || state.status !== 'running') return;
 
     // The interval only refreshes state; the reducer reads the absolute deadline.
-    const interval = setInterval(() => dispatch({ type: 'TICK', nowMs: Date.now() }), 1000);
+    const interval = setInterval(() => {
+      const nowMs = Date.now();
+      const current = stateRef.current;
+      if (AppState.currentState === 'active' && current.endAtMs !== null
+        && current.endAtMs <= nowMs && current.endAtMs >= foregroundSinceMs.current) {
+        foregroundCompletionId.current = current.sessionId;
+      }
+      dispatch({ type: 'TICK', nowMs });
+    }, 1000);
     return () => clearInterval(interval);
   }, [isLoaded, isForeground, state.status]);
 
@@ -94,6 +106,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (appState) => {
       const active = appState === 'active';
+      foregroundSinceMs.current = active ? Date.now() : Number.POSITIVE_INFINITY;
       setIsForeground(active);
       if (active) {
         dispatch({ type: 'TICK', nowMs: Date.now() });
@@ -114,6 +127,12 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     if (completionInFlight.current === state.sessionId) return;
     completionInFlight.current = state.sessionId;
     const completed = state;
+    const completedInForeground = foregroundCompletionId.current === completed.sessionId
+      && AppState.currentState === 'active';
+    foregroundCompletionId.current = null;
+    if (completedInForeground && shouldVibrateOnCompletion(settings)) {
+      void playCompletionHaptic();
+    }
     enqueueWrite(async () => {
       // Commit the pending completion before the count, then the next phase. A restart
       // at either boundary replays safely using the stored session ID.
@@ -139,7 +158,16 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     dispatch({ type: 'START', nowMs: Date.now(),
       sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}` });
   }, []);
-  const pause = useCallback(() => dispatch({ type: 'PAUSE', nowMs: Date.now() }), []);
+  const pause = useCallback(() => {
+    const nowMs = Date.now();
+    const current = stateRef.current;
+    if (current.status === 'running' && current.endAtMs !== null
+      && current.endAtMs <= nowMs && current.endAtMs >= foregroundSinceMs.current
+      && AppState.currentState === 'active') {
+      foregroundCompletionId.current = current.sessionId;
+    }
+    dispatch({ type: 'PAUSE', nowMs });
+  }, []);
   const resume = useCallback(() => dispatch({ type: 'RESUME', nowMs: Date.now() }), []);
   const reset = useCallback(() => dispatch({ type: 'RESET', settings }), [settings]);
 

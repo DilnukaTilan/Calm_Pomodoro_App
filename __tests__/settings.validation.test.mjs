@@ -60,3 +60,11 @@ test('invalid numeric values fall back while valid preferences survive', () => {
     theme: 'system',
   });
 });
+
+test('silent turns vibration off and it stays off after silent is disabled', () => {
+  const silenced = validateSettings({ ...DEFAULT_SETTINGS, silent: true });
+  assert.equal(silenced.vibration, false);
+  assert.equal(silenced.silent, true);
+  assert.equal(validateSettings({ ...silenced, silent: false }).vibration, false);
+  assert.equal(validateSettings({ ...silenced, silent: false, vibration: true }).vibration, true);
+});

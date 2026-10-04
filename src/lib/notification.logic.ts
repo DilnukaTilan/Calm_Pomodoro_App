@@ -41,3 +41,7 @@ export function getCompletionMessage(
 export function shouldPlayCompletionSound(settings: Pick<PomodoroSettings, 'silent' | 'notificationSound'>): boolean {
   return !settings.silent && settings.notificationSound === 'chime';
 }
+
+export function shouldVibrateOnCompletion(settings: Pick<PomodoroSettings, 'silent' | 'vibration'>): boolean {
+  return !settings.silent && settings.vibration;
+}

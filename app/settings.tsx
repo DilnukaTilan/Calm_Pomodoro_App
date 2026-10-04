@@ -138,7 +138,7 @@ export default function SettingsScreen() {
         <SettingsSection title="Notifications">
           <SettingsRow title="Notification sound" subtitle={soundValue} accessibilityLabel={`Notification sound, ${soundValue}. Choose notification sound`} onPress={openSoundPicker} showChevron showSeparator />
           <SettingsRow title="Vibration" showSeparator trailing={
-            <Switch accessibilityLabel="Vibration" value={settings.vibration} onValueChange={(value) => updateSetting('vibration', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+            <Switch accessibilityLabel="Vibration" value={settings.vibration} disabled={settings.silent} onValueChange={(value) => updateSetting('vibration', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
           <SettingsRow title="Silent" trailing={
             <Switch accessibilityLabel="Silent" value={settings.silent} onValueChange={(value) => updateSetting('silent', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />

@@ -31,6 +31,7 @@ function validateBoolean(value: unknown, fallback: boolean): boolean {
 /** Accept partially migrated or untrusted persisted data without changing the defaults. */
 export function validateSettings(value: unknown): PomodoroSettings {
   const input = isRecord(value) ? value : {};
+  const silent = validateBoolean(input.silent, DEFAULT_SETTINGS.silent);
 
   return {
     focusMinutes: validateNumber(input.focusMinutes, DEFAULT_SETTINGS.focusMinutes, NUMBER_LIMITS.focusMinutes),
@@ -43,8 +44,8 @@ export function validateSettings(value: unknown): PomodoroSettings {
     notificationSound: input.notificationSound === 'chime' || input.notificationSound === 'none'
       ? input.notificationSound
       : DEFAULT_SETTINGS.notificationSound,
-    vibration: validateBoolean(input.vibration, DEFAULT_SETTINGS.vibration),
-    silent: validateBoolean(input.silent, DEFAULT_SETTINGS.silent),
+    vibration: !silent && validateBoolean(input.vibration, DEFAULT_SETTINGS.vibration),
+    silent,
     dailyGoal: validateNumber(input.dailyGoal, DEFAULT_SETTINGS.dailyGoal, NUMBER_LIMITS.dailyGoal),
     theme: input.theme === 'light' || input.theme === 'dark' || input.theme === 'system'
       ? input.theme
