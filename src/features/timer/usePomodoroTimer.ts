@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { createDailyProgress, recordFocusCompletion, rollDailyProgress } from '../../lib/date';
+import { syncTimerCompletionNotification } from '../../lib/notifications';
 import { loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime } from '../../lib/storage';
 import type { PomodoroSettings } from '../settings/settings.types';
 import { createInitialTimerState, timerReducer } from './timer.reducer';
@@ -20,11 +21,14 @@ export interface PomodoroTimerRuntime {
 export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRuntime {
   const [state, dispatch] = useReducer(timerReducer, settings, createInitialTimerState);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
   const previousSettings = useRef(settings);
   const stateRef = useRef(state);
   const dailyProgress = useRef(createDailyProgress(new Date()));
   const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
   const completionInFlight = useRef<string | null>(null);
+  const promptForNotificationsOnStart = useRef(false);
+  const notificationPermissionCheckedOnStart = useRef(false);
 
   useEffect(() => { stateRef.current = state; }, [state]);
 
@@ -53,12 +57,22 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   }, [settings]);
 
   useEffect(() => {
-    if (!isLoaded || state.status !== 'running') return;
+    if (!isLoaded || !isForeground || state.status !== 'running') return;
 
     // The interval only refreshes state; the reducer reads the absolute deadline.
     const interval = setInterval(() => dispatch({ type: 'TICK', nowMs: Date.now() }), 1000);
     return () => clearInterval(interval);
-  }, [isLoaded, state.status]);
+  }, [isLoaded, isForeground, state.status]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const requestPermission = promptForNotificationsOnStart.current;
+    promptForNotificationsOnStart.current = false;
+    syncTimerCompletionNotification(state, settings, requestPermission);
+    // Remaining-time ticks do not change the native notification deadline.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoaded, state.status, state.endAtMs, state.phase, state.currentRound,
+    settings.roundsBeforeLongBreak, settings.notificationSound, settings.silent]);
 
   const persistKey = [state.phase, state.status, state.currentRound, state.durationSeconds,
     state.endAtMs, state.completedAtMs, state.sessionId,
@@ -79,8 +93,12 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (appState) => {
-      if (appState === 'active') dispatch({ type: 'TICK', nowMs: Date.now() });
-      if (appState === 'active') refreshDailyProgress();
+      const active = appState === 'active';
+      setIsForeground(active);
+      if (active) {
+        dispatch({ type: 'TICK', nowMs: Date.now() });
+        refreshDailyProgress();
+      }
     });
     return () => subscription.remove();
   }, [refreshDailyProgress]);
@@ -112,8 +130,15 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     });
   }, [isLoaded, state, settings, enqueueWrite]);
 
-  const start = useCallback(() => dispatch({ type: 'START', nowMs: Date.now(),
-    sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}` }), []);
+  const start = useCallback(() => {
+    if (stateRef.current.status !== 'idle') return;
+    if (!notificationPermissionCheckedOnStart.current) {
+      notificationPermissionCheckedOnStart.current = true;
+      promptForNotificationsOnStart.current = true;
+    }
+    dispatch({ type: 'START', nowMs: Date.now(),
+      sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}` });
+  }, []);
   const pause = useCallback(() => dispatch({ type: 'PAUSE', nowMs: Date.now() }), []);
   const resume = useCallback(() => dispatch({ type: 'RESUME', nowMs: Date.now() }), []);
   const reset = useCallback(() => dispatch({ type: 'RESET', settings }), [settings]);

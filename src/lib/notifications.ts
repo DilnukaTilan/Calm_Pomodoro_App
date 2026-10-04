@@ -1,0 +1,167 @@
+import * as Application from 'expo-application';
+import * as IntentLauncher from 'expo-intent-launcher';
+import * as Notifications from 'expo-notifications';
+import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
+
+import type { PomodoroSettings } from '../features/settings/settings.types';
+import type { TimerState } from '../features/timer/timer.types';
+import { getCompletionMessage, shouldPlayCompletionSound, type DeviceNotificationSound } from './notification.logic';
+
+const TIMER_NOTIFICATION_ID = 'calm-pomodoro-timer-completion';
+const AUDIBLE_CHANNEL_ID = 'calm-pomodoro-completion-sound-v2';
+const SILENT_CHANNEL_ID = 'calm-pomodoro-completion-silent-v1';
+
+export type { DeviceNotificationSound } from './notification.logic';
+
+type SoundNameModule = {
+  getChannelSound(channelId: string): Promise<DeviceNotificationSound | null>;
+};
+
+// The timer screen already handles a foreground completion. Suppress the OS alert
+// there, while leaving background delivery to the operating system.
+if (Platform.OS !== 'web') {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: false,
+        shouldShowList: false,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch {
+    // Some development runtimes do not expose the native notification module.
+  }
+}
+
+async function hasPermission(requestIfNeeded: boolean, playSound: boolean): Promise<boolean> {
+  let permission = await Notifications.getPermissionsAsync();
+  const allowed = () => permission.granted
+    || (Platform.OS === 'ios' && (
+      permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+      || permission.ios?.status === Notifications.IosAuthorizationStatus.EPHEMERAL
+    ));
+
+  if (!allowed() && requestIfNeeded && permission.canAskAgain) {
+    // Android 13 needs a channel before it will show the permission prompt.
+    if (Platform.OS === 'android') await ensureChannel(playSound);
+    permission = await Notifications.requestPermissionsAsync();
+  }
+  return allowed();
+}
+
+const readyChannels = new Set<string>();
+
+async function ensureChannel(playSound: boolean): Promise<string> {
+  const channelId = playSound ? AUDIBLE_CHANNEL_ID : SILENT_CHANNEL_ID;
+  if (Platform.OS !== 'android' || readyChannels.has(channelId)) return channelId;
+  await Notifications.setNotificationChannelAsync(channelId, {
+    name: playSound ? 'Timer completions' : 'Silent timer completions',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    // Omitting sound selects Android's default notification tone. Passing the
+    // string "default" here is interpreted by Expo as a custom asset filename.
+    ...(playSound ? {} : { sound: null }),
+    enableVibrate: false,
+  });
+  readyChannels.add(channelId);
+  return channelId;
+}
+
+export interface TimerNotificationSpec {
+  phase: TimerState['phase'];
+  currentRound: number;
+  endAtMs: number;
+  roundsBeforeLongBreak: number;
+  playSound: boolean;
+}
+
+/** Serializes native calls and invalidates work made stale by a quick pause/reset. */
+class TimerNotificationCoordinator {
+  private revision = 0;
+  private queue: Promise<void> = Promise.resolve();
+
+  update(spec: TimerNotificationSpec | null, requestPermission: boolean): void {
+    const revision = ++this.revision;
+    this.queue = this.queue.then(async () => {
+      if (Platform.OS === 'web') return;
+      await Notifications.cancelScheduledNotificationAsync(TIMER_NOTIFICATION_ID);
+      if (!spec || revision !== this.revision || spec.endAtMs <= Date.now()) return;
+      if (!await hasPermission(requestPermission, spec.playSound) || revision !== this.revision) return;
+      const channelId = await ensureChannel(spec.playSound);
+      if (revision !== this.revision || spec.endAtMs <= Date.now()) return;
+      const message = getCompletionMessage(spec.phase, spec.currentRound, spec.roundsBeforeLongBreak);
+      await Notifications.scheduleNotificationAsync({
+        identifier: TIMER_NOTIFICATION_ID,
+        content: {
+          ...message,
+          sound: spec.playSound ? 'default' : false,
+          data: { kind: 'timer-completion' },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: new Date(spec.endAtMs),
+          ...(Platform.OS === 'android' ? { channelId } : {}),
+        },
+      });
+    }).catch(() => {
+      // Optional native APIs and permissions must never interrupt the timer.
+    });
+  }
+}
+
+const coordinator = new TimerNotificationCoordinator();
+
+export function syncTimerCompletionNotification(
+  state: TimerState,
+  settings: PomodoroSettings,
+  requestPermission: boolean,
+): void {
+  const spec = state.status === 'running' && state.endAtMs !== null
+    ? {
+      phase: state.phase,
+      currentRound: state.currentRound,
+      endAtMs: state.endAtMs,
+      roundsBeforeLongBreak: settings.roundsBeforeLongBreak,
+      playSound: shouldPlayCompletionSound(settings),
+    }
+    : null;
+  coordinator.update(spec, requestPermission);
+}
+
+/** Opens this app's audible timer channel, where Android offers device sounds. */
+export async function getDeviceNotificationSound(): Promise<DeviceNotificationSound | undefined> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 26) return undefined;
+  try {
+    const soundNameModule = requireOptionalNativeModule<SoundNameModule>('CalmNotificationSound');
+    if (soundNameModule) {
+      try {
+        const namedSound = await soundNameModule.getChannelSound(AUDIBLE_CHANNEL_ID);
+        if (namedSound) return namedSound;
+      } catch {
+        // Older development builds may lack the new native sound-title lookup.
+      }
+    }
+    const channel = await Notifications.getNotificationChannelAsync(AUDIBLE_CHANNEL_ID);
+    return channel ? { kind: channel.sound === null ? 'none' : channel.sound === 'custom' ? 'custom' : 'default', name: null } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function chooseDeviceNotificationSound(): Promise<boolean> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 26) return false;
+  try {
+    if (!Application.applicationId) return false;
+    await ensureChannel(true);
+    await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.CHANNEL_NOTIFICATION_SETTINGS, {
+      extra: {
+        'android.provider.extra.APP_PACKAGE': Application.applicationId,
+        'android.provider.extra.CHANNEL_ID': AUDIBLE_CHANNEL_ID,
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

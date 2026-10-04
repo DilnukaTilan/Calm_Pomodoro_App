@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { DEFAULT_SETTINGS } from '../src/features/settings/settings.defaults.ts';
+import { formatDeviceNotificationSound, getCompletionMessage, shouldPlayCompletionSound } from '../src/lib/notification.logic.ts';
+
+test('focus completion names the next break for the configured round', () => {
+  assert.deepEqual(getCompletionMessage('focus', 1, 4), {
+    title: 'Focus session complete', body: 'Time for a short break.',
+  });
+  assert.deepEqual(getCompletionMessage('focus', 4, 4), {
+    title: 'Focus session complete', body: 'Time for a long break.',
+  });
+  assert.deepEqual(getCompletionMessage('focus', 3, 2), {
+    title: 'Focus session complete', body: 'Time for a long break.',
+  });
+});
+
+test('both break completions use the same return-to-focus message', () => {
+  const expected = { title: 'Break complete', body: 'Ready for another focus session?' };
+  assert.deepEqual(getCompletionMessage('shortBreak', 1, 4), expected);
+  assert.deepEqual(getCompletionMessage('longBreak', 4, 4), expected);
+});
+
+test('silent overrides notification sound', () => {
+  assert.equal(shouldPlayCompletionSound(DEFAULT_SETTINGS), true);
+  assert.equal(shouldPlayCompletionSound({ ...DEFAULT_SETTINGS, notificationSound: 'none' }), false);
+  assert.equal(shouldPlayCompletionSound({ ...DEFAULT_SETTINGS, silent: true }), false);
+});
+
+test('device sound label shows the selected tone', () => {
+  assert.equal(formatDeviceNotificationSound({ kind: 'default', name: 'Spaceline' }, 'chime'), 'Default (Spaceline)');
+  assert.equal(formatDeviceNotificationSound({ kind: 'custom', name: 'Bells' }, 'chime'), 'Bells');
+  assert.equal(formatDeviceNotificationSound({ kind: 'none', name: null }, 'chime'), 'None');
+  assert.equal(formatDeviceNotificationSound({ kind: 'custom', name: 'Bells' }, 'none'), 'None');
+  assert.equal(formatDeviceNotificationSound({ kind: 'custom', name: null }, 'chime'), 'Sound name unavailable');
+});

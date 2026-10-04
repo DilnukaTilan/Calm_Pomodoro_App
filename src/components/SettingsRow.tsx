@@ -42,14 +42,14 @@ export function SettingsRow({
       {trailing ??
         (value !== undefined ? (
           <View style={styles.valueGroup}>
-            <Text style={[styles.value, { color: colors.textSecondary }]}>
+            <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.value, { color: colors.textSecondary }]}>
               {value}
             </Text>
             {onPress || showChevron ? (
               <AppIcon name="chevron" size={18} color={colors.textSecondary} />
             ) : null}
           </View>
-        ) : null)}
+        ) : showChevron ? <AppIcon name="chevron" size={18} color={colors.textSecondary} /> : null)}
       {showSeparator ? (
         <View style={[styles.separator, { backgroundColor: colors.divider }]} />
       ) : null}
@@ -89,8 +89,8 @@ const styles = StyleSheet.create({
   copy: { flex: 1, minWidth: 0 },
   title: typography.body,
   subtitle: { ...typography.caption, marginTop: spacing.xs },
-  valueGroup: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  value: typography.body,
+  valueGroup: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 1, maxWidth: "60%" },
+  value: { ...typography.body, flexShrink: 1 },
   separator: {
     position: "absolute",
     left: metrics.cardHorizontalPadding,

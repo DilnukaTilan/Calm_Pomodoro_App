@@ -1,19 +1,21 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 
 import { SettingsRow } from '@/components/SettingsRow';
 import { SettingsSection } from '@/components/SettingsSection';
 import { StepperControl } from '@/components/StepperControl';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { useSettings } from '@/features/settings/SettingsProvider';
+import { chooseDeviceNotificationSound, getDeviceNotificationSound, type DeviceNotificationSound } from '@/lib/notifications';
+import { formatDeviceNotificationSound } from '@/lib/notification.logic';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 type ChoiceSetting = 'notificationSound' | 'theme';
 
 const soundChoices = [
-  { value: 'chime', label: 'Chime' },
+  { value: 'chime', label: 'Default' },
   { value: 'none', label: 'None' },
 ] as const;
 
@@ -28,6 +30,30 @@ export default function SettingsScreen() {
   const { width } = useWindowDimensions();
   const { settings, isLoaded, updateSetting } = useSettings();
   const [selection, setSelection] = useState<ChoiceSetting | null>(null);
+  const [deviceSound, setDeviceSound] = useState<DeviceNotificationSound | undefined>(undefined);
+  const devicePickerOpen = useRef(false);
+
+  const hasDeviceSoundPicker = Platform.OS === 'android' && Number(Platform.Version) >= 26;
+
+  useEffect(() => {
+    if (!hasDeviceSoundPicker) return;
+    let active = true;
+    const refresh = () => {
+      void getDeviceNotificationSound().then((sound) => {
+        if (!active) return;
+        setDeviceSound(sound);
+        if (devicePickerOpen.current && sound) {
+          updateSetting('notificationSound', sound.kind === 'none' ? 'none' : 'chime');
+          devicePickerOpen.current = false;
+        }
+      }).catch(() => {});
+    };
+    refresh();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => { active = false; subscription.remove(); };
+  }, [hasDeviceSoundPicker, updateSetting]);
 
   const switchColors = { false: colors.controlInactive, true: colors.accent };
   const horizontalPadding = width <= 350 ? metrics.compactScreenPadding : metrics.screenPadding;
@@ -46,6 +72,22 @@ export default function SettingsScreen() {
     }
     setSelection(null);
   };
+
+  const openSoundPicker = () => {
+    if (!hasDeviceSoundPicker) {
+      setSelection('notificationSound');
+      return;
+    }
+    devicePickerOpen.current = true;
+    void chooseDeviceNotificationSound().then((opened) => {
+      if (!opened) {
+        devicePickerOpen.current = false;
+        setSelection('notificationSound');
+      }
+    });
+  };
+
+  const soundValue = formatDeviceNotificationSound(deviceSound, settings.notificationSound);
 
   return (
     <ScreenContainer width="settings" style={{ paddingHorizontal: horizontalPadding }}>
@@ -94,7 +136,7 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title="Notifications">
-          <SettingsRow title="Notification sound" value={settings.notificationSound === 'chime' ? 'Chime' : 'None'} onPress={() => setSelection('notificationSound')} showChevron showSeparator />
+          <SettingsRow title="Notification sound" subtitle={soundValue} accessibilityLabel={`Notification sound, ${soundValue}. Choose notification sound`} onPress={openSoundPicker} showChevron showSeparator />
           <SettingsRow title="Vibration" showSeparator trailing={
             <Switch accessibilityLabel="Vibration" value={settings.vibration} onValueChange={(value) => updateSetting('vibration', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
