@@ -13,6 +13,7 @@ import type { TimerState } from './timer.types';
 export interface PomodoroTimerRuntime {
   state: TimerState;
   isLoaded: boolean;
+  isForeground: boolean;
   start: () => void;
   pause: () => void;
   resume: () => void;
@@ -171,5 +172,5 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   const resume = useCallback(() => dispatch({ type: 'RESUME', nowMs: Date.now() }), []);
   const reset = useCallback(() => dispatch({ type: 'RESET', settings }), [settings]);
 
-  return { state, isLoaded, start, pause, resume, reset };
+  return { state, isLoaded, isForeground, start, pause, resume, reset };
 }

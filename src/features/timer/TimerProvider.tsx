@@ -1,4 +1,6 @@
 import { createContext, type PropsWithChildren, useContext } from 'react';
+import { useKeepAwake } from 'expo-keep-awake';
+import { AppState } from 'react-native';
 
 import { useSettings } from '../settings/SettingsProvider';
 import { usePomodoroTimer, type PomodoroTimerRuntime } from './usePomodoroTimer';
@@ -14,7 +16,18 @@ export function TimerProvider({ children }: PropsWithChildren) {
 function LoadedTimerProvider({ children, settings }: PropsWithChildren<{ settings: ReturnType<typeof useSettings>['settings'] }>) {
   const timer = usePomodoroTimer(settings);
   if (!timer.isLoaded) return null;
-  return <TimerContext.Provider value={timer}>{children}</TimerContext.Provider>;
+  return (
+    <TimerContext.Provider value={timer}>
+      {settings.keepAwake && timer.state.status === 'running' && timer.isForeground
+        && AppState.currentState === 'active' && <RunningKeepAwake />}
+      {children}
+    </TimerContext.Provider>
+  );
+}
+
+function RunningKeepAwake() {
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
+  return null;
 }
 
 export function useTimer(): PomodoroTimerRuntime {
