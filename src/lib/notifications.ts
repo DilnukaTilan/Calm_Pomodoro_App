@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import type { PomodoroSettings } from '../features/settings/settings.types';
 import type { TimerState } from '../features/timer/timer.types';
+import { clearOngoingTimerNotification, showOngoingTimerNotification } from './ongoingTimerNotification';
 import { getCompletionMessage, shouldPlayCompletionSound, type DeviceNotificationSound } from './notification.logic';
 
 const TIMER_NOTIFICATION_ID = 'calm-pomodoro-timer-completion';
@@ -70,8 +71,11 @@ async function ensureChannel(playSound: boolean): Promise<string> {
 
 export interface TimerNotificationSpec {
   phase: TimerState['phase'];
+  status: 'running' | 'paused';
+  sessionId: string;
+  durationSeconds: number;
+  timeMs: number;
   currentRound: number;
-  endAtMs: number;
   roundsBeforeLongBreak: number;
   playSound: boolean;
 }
@@ -86,10 +90,27 @@ class TimerNotificationCoordinator {
     this.queue = this.queue.then(async () => {
       if (Platform.OS === 'web') return;
       await Notifications.cancelScheduledNotificationAsync(TIMER_NOTIFICATION_ID);
-      if (!spec || revision !== this.revision || spec.endAtMs <= Date.now()) return;
-      if (!await hasPermission(requestPermission, spec.playSound) || revision !== this.revision) return;
-      const channelId = await ensureChannel(spec.playSound);
-      if (revision !== this.revision || spec.endAtMs <= Date.now()) return;
+      if (!spec || revision !== this.revision
+        || (spec.status === 'running' && spec.timeMs <= Date.now())) {
+        if (Platform.OS === 'android') clearOngoingTimerNotification();
+        return;
+      }
+      if (!await hasPermission(requestPermission, spec.playSound) || revision !== this.revision) {
+        if (Platform.OS === 'android' && revision === this.revision) clearOngoingTimerNotification();
+        return;
+      }
+      if (Platform.OS === 'android') {
+        showOngoingTimerNotification({
+          sessionId: spec.sessionId,
+          phase: spec.phase,
+          status: spec.status,
+          durationSeconds: spec.durationSeconds,
+          timeMs: spec.timeMs,
+        }, spec.currentRound, spec.roundsBeforeLongBreak, spec.playSound);
+        return;
+      }
+      if (spec.status !== 'running') return;
+      if (revision !== this.revision || spec.timeMs <= Date.now()) return;
       const message = getCompletionMessage(spec.phase, spec.currentRound, spec.roundsBeforeLongBreak);
       await Notifications.scheduleNotificationAsync({
         identifier: TIMER_NOTIFICATION_ID,
@@ -100,8 +121,7 @@ class TimerNotificationCoordinator {
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: new Date(spec.endAtMs),
-          ...(Platform.OS === 'android' ? { channelId } : {}),
+          date: new Date(spec.timeMs),
         },
       });
     }).catch(() => {
@@ -117,11 +137,15 @@ export function syncTimerCompletionNotification(
   settings: PomodoroSettings,
   requestPermission: boolean,
 ): void {
-  const spec = state.status === 'running' && state.endAtMs !== null
+  const spec = (state.status === 'running' && state.endAtMs !== null
+    || state.status === 'paused') && state.sessionId
     ? {
       phase: state.phase,
+      status: state.status as 'running' | 'paused',
+      sessionId: state.sessionId,
+      durationSeconds: state.durationSeconds,
+      timeMs: state.status === 'running' ? state.endAtMs! : state.remainingMs,
       currentRound: state.currentRound,
-      endAtMs: state.endAtMs,
       roundsBeforeLongBreak: settings.roundsBeforeLongBreak,
       playSound: shouldPlayCompletionSound(settings),
     }

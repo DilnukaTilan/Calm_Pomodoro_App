@@ -5,9 +5,11 @@ import { createDailyProgress, recordFocusCompletion, rollDailyProgress } from '.
 import { playCompletionHaptic } from '../../lib/haptics';
 import { shouldVibrateOnCompletion } from '../../lib/notification.logic';
 import { syncTimerCompletionNotification } from '../../lib/notifications';
+import { getNativeTimerSnapshot, listenForNativeTimerActions } from '../../lib/ongoingTimerNotification';
 import { loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime } from '../../lib/storage';
 import type { PomodoroSettings } from '../settings/settings.types';
 import { createInitialTimerState, timerReducer } from './timer.reducer';
+import { applyNativeTimerSnapshot } from './timer.notification';
 import type { TimerState } from './timer.types';
 
 export interface PomodoroTimerRuntime {
@@ -50,7 +52,9 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
       if (!active) return;
       dailyProgress.current = progress;
       setCompletedFocusSessionsToday(progress.completedFocusSessions);
-      dispatch({ type: 'RESTORE', state: restored });
+      dispatch({ type: 'RESTORE', state: applyNativeTimerSnapshot(
+        restored, getNativeTimerSnapshot(), settings, Date.now(),
+      ) });
       setIsLoaded(true);
       enqueueWrite(() => saveDailyProgress(progress));
     });
@@ -91,6 +95,8 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     return () => clearInterval(interval);
   }, [isLoaded, isForeground, state.status, refreshDailyProgress]);
 
+  const pausedNotificationRemainingMs = state.status === 'paused' ? state.remainingMs : 0;
+
   useEffect(() => {
     if (!isLoaded) return;
     const requestPermission = promptForNotificationsOnStart.current;
@@ -99,6 +105,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     // Remaining-time ticks do not change the native notification deadline.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, state.status, state.endAtMs, state.phase, state.currentRound,
+    state.sessionId, state.durationSeconds, pausedNotificationRemainingMs,
     settings.roundsBeforeLongBreak, settings.notificationSound, settings.silent]);
 
   const persistKey = [state.phase, state.status, state.currentRound, state.durationSeconds,
@@ -113,17 +120,35 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   }, [isLoaded, persistKey, enqueueWrite]);
 
   useEffect(() => {
+    if (!isLoaded) return;
+    const reconcile = (nowMs: number) => {
+      const current = stateRef.current;
+      const nativeSnapshot = getNativeTimerSnapshot();
+      const next = applyNativeTimerSnapshot(current, nativeSnapshot, settings, nowMs);
+      if (next !== current) {
+        if (nativeSnapshot?.status === 'expired' && next.status === 'completed'
+          && AppState.currentState === 'active' && current.endAtMs !== null
+          && current.endAtMs >= foregroundSinceMs.current) {
+          foregroundCompletionId.current = current.sessionId;
+        }
+        stateRef.current = next;
+        dispatch({ type: 'RESTORE', state: next });
+      } else {
+        dispatch({ type: 'TICK', nowMs });
+      }
+    };
+    const removeNativeListener = listenForNativeTimerActions(() => reconcile(Date.now()));
     const subscription = AppState.addEventListener('change', (appState) => {
       const active = appState === 'active';
       foregroundSinceMs.current = active ? Date.now() : Number.POSITIVE_INFINITY;
       setIsForeground(active);
       if (active) {
         refreshDailyProgress();
-        dispatch({ type: 'TICK', nowMs: Date.now() });
+        reconcile(Date.now());
       }
     });
-    return () => subscription.remove();
-  }, [refreshDailyProgress]);
+    return () => { subscription.remove(); removeNativeListener(); };
+  }, [isLoaded, refreshDailyProgress, settings]);
 
   useEffect(() => {
     if (!isLoaded) return;
