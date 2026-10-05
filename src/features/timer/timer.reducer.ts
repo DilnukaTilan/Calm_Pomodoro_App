@@ -93,6 +93,9 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
       };
     }
 
+    case 'DAY_CHANGED':
+      return state.currentRound === 1 ? state : { ...state, currentRound: 1 };
+
     case 'SETTINGS_CHANGED': {
       const currentRound = clampRound(state.currentRound, action.settings.roundsBeforeLongBreak);
       if (state.status !== 'idle') return { ...state, currentRound };

@@ -44,3 +44,34 @@ test('invalid snapshots fall back safely and idle restore uses current settings'
   const idle = restoreTimerRuntime(createTimerRuntimeSnapshot(initial), updated, 100);
   assert.equal(idle.remainingSeconds, 1800);
 });
+
+test('restoring on a new local day resets the round while preserving timer state', () => {
+  const beforeMidnight = new Date(2026, 9, 4, 23, 55).getTime();
+  const afterMidnight = new Date(2026, 9, 5, 0, 5).getTime();
+  const running = timerReducer({ ...createInitialTimerState(DEFAULT_SETTINGS), currentRound: 3 }, {
+    type: 'START', nowMs: beforeMidnight, sessionId: 'focus-3',
+  });
+  const snapshot = createTimerRuntimeSnapshot(running, beforeMidnight);
+  assert.equal(restoreTimerRuntime(snapshot, DEFAULT_SETTINGS, beforeMidnight + 1_000).currentRound, 3);
+
+  const restored = restoreTimerRuntime(snapshot, DEFAULT_SETTINGS, afterMidnight);
+  assert.equal(restored.currentRound, 1);
+  assert.equal(restored.status, 'running');
+  assert.equal(restored.endAtMs, running.endAtMs);
+  assert.equal(restored.remainingSeconds, 900);
+
+  const paused = timerReducer(running, { type: 'PAUSE', nowMs: beforeMidnight + 1_000 });
+  const restoredPaused = restoreTimerRuntime(createTimerRuntimeSnapshot(paused, beforeMidnight),
+    DEFAULT_SETTINGS, afterMidnight);
+  assert.equal(restoredPaused.currentRound, 1);
+  assert.equal(restoredPaused.status, 'paused');
+  assert.equal(restoredPaused.remainingMs, paused.remainingMs);
+});
+
+test('legacy runtime snapshots without a date reset their round', () => {
+  const nowMs = new Date(2026, 9, 5, 12).getTime();
+  const state = { ...createInitialTimerState(DEFAULT_SETTINGS), currentRound: 4 };
+  const legacySnapshot = { ...createTimerRuntimeSnapshot(state, nowMs) };
+  delete legacySnapshot.localDateKey;
+  assert.equal(restoreTimerRuntime(legacySnapshot, DEFAULT_SETTINGS, nowMs).currentRound, 1);
+});

@@ -45,7 +45,8 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
 
   useEffect(() => {
     let active = true;
-    void Promise.all([loadDailyProgress(new Date()), loadTimerRuntime(settings, Date.now())]).then(([progress, restored]) => {
+    const nowMs = Date.now();
+    void Promise.all([loadDailyProgress(new Date(nowMs)), loadTimerRuntime(settings, nowMs)]).then(([progress, restored]) => {
       if (!active) return;
       dailyProgress.current = progress;
       setCompletedFocusSessionsToday(progress.completedFocusSessions);
@@ -64,11 +65,21 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     dispatch({ type: 'SETTINGS_CHANGED', settings });
   }, [settings]);
 
+  const refreshDailyProgress = useCallback(() => {
+    const next = rollDailyProgress(dailyProgress.current, new Date());
+    if (next === dailyProgress.current) return;
+    dailyProgress.current = next;
+    setCompletedFocusSessionsToday(next.completedFocusSessions);
+    dispatch({ type: 'DAY_CHANGED' });
+    enqueueWrite(() => saveDailyProgress(next));
+  }, [enqueueWrite]);
+
   useEffect(() => {
     if (!isLoaded || !isForeground || state.status !== 'running') return;
 
     // The interval only refreshes state; the reducer reads the absolute deadline.
     const interval = setInterval(() => {
+      refreshDailyProgress();
       const nowMs = Date.now();
       const current = stateRef.current;
       if (AppState.currentState === 'active' && current.endAtMs !== null
@@ -78,7 +89,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
       dispatch({ type: 'TICK', nowMs });
     }, 1000);
     return () => clearInterval(interval);
-  }, [isLoaded, isForeground, state.status]);
+  }, [isLoaded, isForeground, state.status, refreshDailyProgress]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -97,16 +108,9 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   useEffect(() => {
     if (!isLoaded || stateRef.current.status === 'completed') return;
     const snapshot = stateRef.current;
-    enqueueWrite(() => saveTimerRuntime(snapshot));
+    const savedAtMs = Date.now();
+    enqueueWrite(() => saveTimerRuntime(snapshot, undefined, savedAtMs));
   }, [isLoaded, persistKey, enqueueWrite]);
-
-  const refreshDailyProgress = useCallback(() => {
-    const next = rollDailyProgress(dailyProgress.current, new Date());
-    if (next === dailyProgress.current) return;
-    dailyProgress.current = next;
-    setCompletedFocusSessionsToday(next.completedFocusSessions);
-    enqueueWrite(() => saveDailyProgress(next));
-  }, [enqueueWrite]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (appState) => {
@@ -114,8 +118,8 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
       foregroundSinceMs.current = active ? Date.now() : Number.POSITIVE_INFINITY;
       setIsForeground(active);
       if (active) {
-        dispatch({ type: 'TICK', nowMs: Date.now() });
         refreshDailyProgress();
+        dispatch({ type: 'TICK', nowMs: Date.now() });
       }
     });
     return () => subscription.remove();
@@ -125,6 +129,21 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     if (!isLoaded) return;
     const interval = setInterval(refreshDailyProgress, 60_000);
     return () => clearInterval(interval);
+  }, [isLoaded, refreshDailyProgress]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    let timeout: ReturnType<typeof setTimeout>;
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timeout = setTimeout(() => {
+        refreshDailyProgress();
+        scheduleMidnight();
+      }, Math.max(1, nextMidnight.getTime() - now.getTime()));
+    };
+    scheduleMidnight();
+    return () => clearTimeout(timeout);
   }, [isLoaded, refreshDailyProgress]);
 
   useEffect(() => {
@@ -141,7 +160,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     enqueueWrite(async () => {
       // Commit the pending completion before the count, then the next phase. A restart
       // at either boundary replays safely using the stored session ID.
-      await saveTimerRuntime(completed);
+      await saveTimerRuntime(completed, undefined, completed.completedAtMs ?? Date.now());
       if (completed.phase === 'focus') {
         const completedAt = new Date(completed.completedAtMs ?? Date.now());
         const next = rollDailyProgress(
@@ -157,14 +176,16 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
 
   const start = useCallback(() => {
     if (stateRef.current.status !== 'idle') return;
+    refreshDailyProgress();
     if (!notificationPermissionCheckedOnStart.current) {
       notificationPermissionCheckedOnStart.current = true;
       promptForNotificationsOnStart.current = true;
     }
     dispatch({ type: 'START', nowMs: Date.now(),
       sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}` });
-  }, []);
+  }, [refreshDailyProgress]);
   const pause = useCallback(() => {
+    refreshDailyProgress();
     const nowMs = Date.now();
     const current = stateRef.current;
     if (current.status === 'running' && current.endAtMs !== null
@@ -173,9 +194,15 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
       foregroundCompletionId.current = current.sessionId;
     }
     dispatch({ type: 'PAUSE', nowMs });
-  }, []);
-  const resume = useCallback(() => dispatch({ type: 'RESUME', nowMs: Date.now() }), []);
-  const reset = useCallback(() => dispatch({ type: 'RESET', settings }), [settings]);
+  }, [refreshDailyProgress]);
+  const resume = useCallback(() => {
+    refreshDailyProgress();
+    dispatch({ type: 'RESUME', nowMs: Date.now() });
+  }, [refreshDailyProgress]);
+  const reset = useCallback(() => {
+    refreshDailyProgress();
+    dispatch({ type: 'RESET', settings });
+  }, [settings, refreshDailyProgress]);
 
   return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset };
 }

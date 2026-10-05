@@ -142,6 +142,20 @@ test('reset restores only the current phase and keeps the round', () => {
   assert.equal(reset.completionHandled, false);
 });
 
+test('day change resets only the round and preserves an active countdown', () => {
+  const running = timerReducer({ ...createInitialTimerState(settings), currentRound: 3 }, {
+    type: 'START', nowMs: 10_000, sessionId: 'focus-3',
+  });
+  const nextDay = timerReducer(running, { type: 'DAY_CHANGED' });
+  assert.equal(nextDay.currentRound, 1);
+  assert.equal(nextDay.phase, 'focus');
+  assert.equal(nextDay.status, 'running');
+  assert.equal(nextDay.endAtMs, running.endAtMs);
+  assert.equal(nextDay.remainingMs, running.remainingMs);
+  assert.equal(nextDay.sessionId, running.sessionId);
+  assert.equal(timerReducer(nextDay, { type: 'DAY_CHANGED' }), nextDay);
+});
+
 test('settings update idle duration and clamp round without changing an active countdown', () => {
   const updated = { ...settings, focusMinutes: 30, roundsBeforeLongBreak: 2 };
   const idle = timerReducer({ ...createInitialTimerState(settings), currentRound: 4 }, {

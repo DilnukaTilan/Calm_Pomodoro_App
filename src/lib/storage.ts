@@ -76,9 +76,10 @@ export async function loadTimerRuntime(
 export async function saveTimerRuntime(
   state: TimerState,
   storage: SettingsWriter = AsyncStorage,
+  nowMs = Date.now(),
 ): Promise<boolean> {
   try {
-    await storage.setItem(TIMER_RUNTIME_STORAGE_KEY, JSON.stringify(createTimerRuntimeSnapshot(state)));
+    await storage.setItem(TIMER_RUNTIME_STORAGE_KEY, JSON.stringify(createTimerRuntimeSnapshot(state, nowMs)));
     return true;
   } catch {
     return false;

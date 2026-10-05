@@ -87,6 +87,7 @@ export default function TimerScreen() {
             <TimerRing
               diameter={ringDiameter}
               phaseLabel={phaseLabel.toUpperCase()}
+              completedFocusSessionsToday={state.phase === 'focus' ? completedFocusSessionsToday : undefined}
               time={time}
               progress={progress}
               timeAccessibilityLabel={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining in ${phaseLabel.toLowerCase()}`}

@@ -1,14 +1,17 @@
 import type { PomodoroSettings } from '../settings/settings.types.ts';
+import { getLocalDateKey } from '../../lib/date.ts';
 import { clampRound, getPhaseDurationSeconds, getRemainingSeconds } from './timer.logic.ts';
 import { createInitialTimerState } from './timer.reducer.ts';
 import type { TimerPhase, TimerState, TimerStatus } from './timer.types.ts';
 
 export type TimerRuntimeSnapshot = Pick<TimerState,
-  'phase' | 'status' | 'currentRound' | 'durationSeconds' | 'remainingMs' | 'endAtMs' | 'completedAtMs' | 'sessionId'>;
+  'phase' | 'status' | 'currentRound' | 'durationSeconds' | 'remainingMs' | 'endAtMs' | 'completedAtMs' | 'sessionId'>
+  & { localDateKey: string };
 
-export function createTimerRuntimeSnapshot(state: TimerState): TimerRuntimeSnapshot {
+export function createTimerRuntimeSnapshot(state: TimerState, nowMs = Date.now()): TimerRuntimeSnapshot {
   const { phase, status, currentRound, durationSeconds, remainingMs, endAtMs, completedAtMs, sessionId } = state;
-  return { phase, status, currentRound, durationSeconds, remainingMs, endAtMs, completedAtMs, sessionId };
+  return { phase, status, currentRound, durationSeconds, remainingMs, endAtMs, completedAtMs, sessionId,
+    localDateKey: getLocalDateKey(new Date(nowMs)) };
 }
 
 export function restoreTimerRuntime(value: unknown, settings: PomodoroSettings, nowMs: number): TimerState {
@@ -30,7 +33,9 @@ export function restoreTimerRuntime(value: unknown, settings: PomodoroSettings, 
   const sessionId = typeof input.sessionId === 'string' && input.sessionId.length > 0 && input.sessionId.length <= 200
     ? input.sessionId : null;
   if (status !== 'idle' && sessionId === null) return fallback;
-  const normalizedRound = clampRound(round, settings.roundsBeforeLongBreak);
+  // Older snapshots have no date key, so their round cannot safely carry into today.
+  const normalizedRound = input.localDateKey === getLocalDateKey(new Date(nowMs))
+    ? clampRound(round, settings.roundsBeforeLongBreak) : 1;
   const base = {
     phase: phase as TimerPhase,
     currentRound: normalizedRound,
