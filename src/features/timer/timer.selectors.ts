@@ -18,6 +18,10 @@ export function selectProgress(state: TimerState, nowMs: number): number {
   return Math.min(1, Math.max(0, selectRemainingSeconds(state, nowMs) / state.durationSeconds));
 }
 
+export function selectShowGoalBadge(completedFocusSessionsToday: number, settings: PomodoroSettings): boolean {
+  return settings.showGoalBadge && completedFocusSessionsToday >= settings.dailyGoal;
+}
+
 export function selectNextPhase(state: TimerState, settings: PomodoroSettings): {
   phase: TimerState['phase'];
   durationSeconds: number;

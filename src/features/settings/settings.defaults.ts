@@ -12,5 +12,6 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
   vibration: true,
   silent: false,
   dailyGoal: 8,
+  showGoalBadge: true,
   theme: 'light',
 };

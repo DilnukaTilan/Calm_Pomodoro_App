@@ -47,6 +47,7 @@ export function validateSettings(value: unknown): PomodoroSettings {
     vibration: !silent && validateBoolean(input.vibration, DEFAULT_SETTINGS.vibration),
     silent,
     dailyGoal: validateNumber(input.dailyGoal, DEFAULT_SETTINGS.dailyGoal, NUMBER_LIMITS.dailyGoal),
+    showGoalBadge: validateBoolean(input.showGoalBadge, DEFAULT_SETTINGS.showGoalBadge),
     theme: input.theme === 'light' || input.theme === 'dark' || input.theme === 'system'
       ? input.theme
       : DEFAULT_SETTINGS.theme,

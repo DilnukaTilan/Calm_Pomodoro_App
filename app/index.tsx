@@ -10,7 +10,7 @@ import { TimerRing } from '@/components/TimerRing';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { useSettings } from '@/features/settings/SettingsProvider';
-import { selectNextPhase } from '@/features/timer/timer.selectors';
+import { selectNextPhase, selectShowGoalBadge } from '@/features/timer/timer.selectors';
 import { useTimer } from '@/features/timer/TimerProvider';
 import type { TimerPhase } from '@/features/timer/timer.types';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
@@ -26,7 +26,8 @@ const phaseLabels: Record<TimerPhase, string> = {
 export default function TimerScreen() {
   const { colors } = useAppTheme();
   const { settings } = useSettings();
-  const { state, start, pause, resume, reset } = useTimer();
+  const { state, completedFocusSessionsToday, start, pause, resume, reset } = useTimer();
+  const showGoalBadge = selectShowGoalBadge(completedFocusSessionsToday, settings);
   const remainingSeconds = state.remainingSeconds;
   const time = formatDuration(remainingSeconds);
   const progress = state.durationSeconds > 0
@@ -77,7 +78,12 @@ export default function TimerScreen() {
         </View>
 
         <View style={[styles.ringSlot, { minHeight: ringDiameter + (compact ? spacing.base : spacing.xxl) }]}>
-          <View style={!compact && styles.lowerRing}>
+          {showGoalBadge ? (
+            <View accessibilityRole="text" style={[styles.goalBadge, { backgroundColor: colors.accentSoft }]}>
+              <Text style={[styles.goalBadgeText, { color: colors.accentStrong }]}>You hit today’s goal!</Text>
+            </View>
+          ) : null}
+          <View style={!compact && !showGoalBadge && styles.lowerRing}>
             <TimerRing
               diameter={ringDiameter}
               phaseLabel={phaseLabel.toUpperCase()}
@@ -138,6 +144,14 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   ringSlot: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  goalBadge: {
+    alignSelf: 'center',
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.base,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  goalBadgeText: { ...typography.caption, fontWeight: '600', textAlign: 'center' },
   lowerRing: { transform: [{ translateY: spacing.base }] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.base },
   resetButton: {

@@ -12,6 +12,7 @@ import type { TimerState } from './timer.types';
 
 export interface PomodoroTimerRuntime {
   state: TimerState;
+  completedFocusSessionsToday: number;
   isLoaded: boolean;
   isForeground: boolean;
   start: () => void;
@@ -24,6 +25,7 @@ export interface PomodoroTimerRuntime {
 export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRuntime {
   const [state, dispatch] = useReducer(timerReducer, settings, createInitialTimerState);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [completedFocusSessionsToday, setCompletedFocusSessionsToday] = useState(0);
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
   const previousSettings = useRef(settings);
   const stateRef = useRef(state);
@@ -46,6 +48,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     void Promise.all([loadDailyProgress(new Date()), loadTimerRuntime(settings, Date.now())]).then(([progress, restored]) => {
       if (!active) return;
       dailyProgress.current = progress;
+      setCompletedFocusSessionsToday(progress.completedFocusSessions);
       dispatch({ type: 'RESTORE', state: restored });
       setIsLoaded(true);
       enqueueWrite(() => saveDailyProgress(progress));
@@ -101,6 +104,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     const next = rollDailyProgress(dailyProgress.current, new Date());
     if (next === dailyProgress.current) return;
     dailyProgress.current = next;
+    setCompletedFocusSessionsToday(next.completedFocusSessions);
     enqueueWrite(() => saveDailyProgress(next));
   }, [enqueueWrite]);
 
@@ -144,6 +148,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
           recordFocusCompletion(dailyProgress.current, completedAt, completed.sessionId!), new Date(),
         );
         dailyProgress.current = next;
+        setCompletedFocusSessionsToday(next.completedFocusSessions);
         await saveDailyProgress(next);
       }
       dispatch({ type: 'COMPLETE', nowMs: Date.now(), settings });
@@ -172,5 +177,5 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   const resume = useCallback(() => dispatch({ type: 'RESUME', nowMs: Date.now() }), []);
   const reset = useCallback(() => dispatch({ type: 'RESET', settings }), [settings]);
 
-  return { state, isLoaded, isForeground, start, pause, resume, reset };
+  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset };
 }

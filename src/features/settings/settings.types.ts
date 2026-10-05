@@ -10,5 +10,6 @@ export interface PomodoroSettings {
   vibration: boolean;
   silent: boolean;
   dailyGoal: number;
+  showGoalBadge: boolean;
   theme: 'light' | 'dark' | 'system';
 }

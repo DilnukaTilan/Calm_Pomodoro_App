@@ -13,6 +13,7 @@ import {
   selectNextPhase,
   selectProgress,
   selectRemainingSeconds,
+  selectShowGoalBadge,
 } from '../src/features/timer/timer.selectors.ts';
 import { createInitialTimerState } from '../src/features/timer/timer.reducer.ts';
 import { formatDuration } from '../src/utils/formatDuration.ts';
@@ -22,6 +23,14 @@ test('phase durations come from settings', () => {
   assert.equal(getPhaseDurationSeconds('focus', settings), 2100);
   assert.equal(getPhaseDurationSeconds('shortBreak', settings), 420);
   assert.equal(getPhaseDurationSeconds('longBreak', settings), 1200);
+});
+
+test('goal badge appears at the daily target unless hidden', () => {
+  assert.equal(selectShowGoalBadge(7, DEFAULT_SETTINGS), false);
+  assert.equal(selectShowGoalBadge(8, DEFAULT_SETTINGS), true);
+  assert.equal(selectShowGoalBadge(9, DEFAULT_SETTINGS), true);
+  assert.equal(selectShowGoalBadge(8, { ...DEFAULT_SETTINGS, showGoalBadge: false }), false);
+  assert.equal(selectShowGoalBadge(3, { ...DEFAULT_SETTINGS, dailyGoal: 3 }), true);
 });
 
 test('all phase transitions preserve or advance rounds as specified', () => {

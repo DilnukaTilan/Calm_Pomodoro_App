@@ -146,8 +146,11 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title="Goals">
-          <SettingsRow title="Daily goal" subtitle="Target number of focus sessions" trailing={
+          <SettingsRow title="Daily goal" subtitle="Target number of focus sessions" showSeparator trailing={
             <StepperControl value={settings.dailyGoal} min={1} max={20} step={1} accessibilityLabel="daily goal" onChange={(value) => updateSetting('dailyGoal', value)} />
+          } />
+          <SettingsRow title="Show goal badge" subtitle="Display when you reach your daily goal" trailing={
+            <Switch accessibilityLabel="Show goal badge" value={settings.showGoalBadge} onValueChange={(value) => updateSetting('showGoalBadge', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />
         </SettingsSection>
 

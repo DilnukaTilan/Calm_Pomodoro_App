@@ -68,3 +68,9 @@ test('silent turns vibration off and it stays off after silent is disabled', () 
   assert.equal(validateSettings({ ...silenced, silent: false }).vibration, false);
   assert.equal(validateSettings({ ...silenced, silent: false, vibration: true }).vibration, true);
 });
+
+test('goal badge preference defaults on and validates persisted changes', () => {
+  assert.equal(validateSettings({}).showGoalBadge, true);
+  assert.equal(validateSettings({ showGoalBadge: false }).showGoalBadge, false);
+  assert.equal(validateSettings({ showGoalBadge: 'false' }).showGoalBadge, true);
+});

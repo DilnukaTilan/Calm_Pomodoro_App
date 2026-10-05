@@ -67,6 +67,7 @@ test('saved settings survive a fresh load through the storage adapter', async ()
     autoStartPomodoros: true,
     notificationSound: 'none',
     theme: 'system',
+    showGoalBadge: false,
   };
 
   assert.equal(await saveSettings(updated, storage), true);
