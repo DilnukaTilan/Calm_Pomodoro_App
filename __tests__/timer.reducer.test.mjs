@@ -142,6 +142,20 @@ test('reset restores only the current phase and keeps the round', () => {
   assert.equal(reset.completionHandled, false);
 });
 
+test('round reset returns to round 1 without altering the timer or phase', () => {
+  const running = timerReducer({ ...createInitialTimerState(settings), currentRound: 3 }, {
+    type: 'START', nowMs: 10_000, sessionId: 'focus-3',
+  });
+  const resetRound = timerReducer(running, { type: 'RESET_ROUND' });
+  assert.deepEqual(resetRound, { ...running, currentRound: 1 });
+  assert.equal(timerReducer(resetRound, { type: 'RESET_ROUND' }), resetRound);
+
+  const paused = timerReducer(running, { type: 'PAUSE', nowMs: 20_000 });
+  assert.deepEqual(timerReducer(paused, { type: 'RESET_ROUND' }), { ...paused, currentRound: 1 });
+  const idle = { ...createInitialTimerState(settings), currentRound: 4 };
+  assert.deepEqual(timerReducer(idle, { type: 'RESET_ROUND' }), { ...idle, currentRound: 1 });
+});
+
 test('day change resets only the round and preserves an active countdown', () => {
   const running = timerReducer({ ...createInitialTimerState(settings), currentRound: 3 }, {
     type: 'START', nowMs: 10_000, sessionId: 'focus-3',

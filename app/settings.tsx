@@ -7,6 +7,7 @@ import { SettingsSection } from '@/components/SettingsSection';
 import { StepperControl } from '@/components/StepperControl';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { useSettings } from '@/features/settings/SettingsProvider';
+import { useTimer } from '@/features/timer/TimerProvider';
 import { chooseDeviceNotificationSound, getDeviceNotificationSound, type DeviceNotificationSound } from '@/lib/notifications';
 import { formatDeviceNotificationSound } from '@/lib/notification.logic';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
@@ -29,7 +30,9 @@ export default function SettingsScreen() {
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
   const { settings, isLoaded, updateSetting } = useSettings();
+  const { state: timerState, resetRound } = useTimer();
   const [selection, setSelection] = useState<ChoiceSetting | null>(null);
+  const [showResetConfirmation, setShowResetConfirmation] = useState(false);
   const [deviceSound, setDeviceSound] = useState<DeviceNotificationSound | undefined>(undefined);
   const devicePickerOpen = useRef(false);
 
@@ -118,9 +121,16 @@ export default function SettingsScreen() {
           <SettingsRow title="Long break" showSeparator trailing={
             <StepperControl value={settings.longBreakMinutes} valueLabel={`${settings.longBreakMinutes} min`} min={5} max={60} step={5} accessibilityLabel="long break" onChange={(value) => updateSetting('longBreakMinutes', value)} />
           } />
-          <SettingsRow title="Rounds before long break" trailing={
+          <SettingsRow title="Rounds before long break" showSeparator trailing={
             <StepperControl value={settings.roundsBeforeLongBreak} min={1} max={10} step={1} accessibilityLabel="rounds before long break" onChange={(value) => updateSetting('roundsBeforeLongBreak', value)} />
           } />
+          <SettingsRow
+            title="Reset round count"
+            subtitle="Return to round 1 without stopping the timer"
+            value="Reset"
+            accessibilityLabel={`Reset round count from ${timerState.currentRound} to 1`}
+            onPress={() => setShowResetConfirmation(true)}
+          />
         </SettingsSection>
 
         <SettingsSection title="Behavior">
@@ -158,6 +168,33 @@ export default function SettingsScreen() {
           <SettingsRow title="Theme" value={settings.theme.charAt(0).toUpperCase() + settings.theme.slice(1)} onPress={() => setSelection('theme')} showChevron />
         </SettingsSection>
       </ScrollView>
+      <Modal transparent visible={showResetConfirmation} animationType="fade" onRequestClose={() => setShowResetConfirmation(false)}>
+        <View style={styles.modalRoot}>
+          <Pressable accessibilityLabel="Cancel round reset" style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]} onPress={() => setShowResetConfirmation(false)} />
+          <View accessibilityViewIsModal style={[styles.choiceCard, { backgroundColor: colors.surface }]}>
+            <Text accessibilityRole="header" style={[styles.choiceTitle, { color: colors.textPrimary }]}>Reset round count?</Text>
+            <Text style={[styles.confirmationMessage, { color: colors.textSecondary }]}>
+              Return to round 1? Your timer and completed focus sessions will stay as they are.
+            </Text>
+            <View style={styles.confirmationActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowResetConfirmation(false)}
+                style={({ pressed }) => [styles.confirmationButton, { backgroundColor: colors.surfaceSoft }, pressed && { backgroundColor: colors.surfacePressed }]}
+              >
+                <Text style={[styles.confirmationButtonText, { color: colors.textPrimary }]}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => { setShowResetConfirmation(false); resetRound(); }}
+                style={({ pressed }) => [styles.confirmationButton, { backgroundColor: colors.accentStrong }, pressed && { opacity: 0.8 }]}
+              >
+                <Text style={[styles.confirmationButtonText, { color: colors.textOnAccent }]}>Reset round</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       <Modal transparent visible={selection !== null} animationType="fade" onRequestClose={() => setSelection(null)}>
         <View style={styles.modalRoot}>
           <Pressable accessibilityLabel="Close choices" style={[styles.modalBackdrop, { backgroundColor: colors.overlay }]} onPress={() => setSelection(null)} />
@@ -200,6 +237,10 @@ const styles = StyleSheet.create({
   modalBackdrop: StyleSheet.absoluteFill,
   choiceCard: { width: '100%', maxWidth: metrics.settingsMaxWidth, alignSelf: 'center', borderRadius: radii.md, padding: spacing.base },
   choiceTitle: { ...typography.bodyMedium, marginBottom: spacing.sm },
+  confirmationMessage: typography.body,
+  confirmationActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl },
+  confirmationButton: { flex: 1, minHeight: metrics.controlMinHeight, alignItems: 'center', justifyContent: 'center', borderRadius: radii.sm, paddingHorizontal: spacing.sm },
+  confirmationButtonText: typography.bodyMedium,
   choiceRow: { minHeight: metrics.controlMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.sm, borderRadius: radii.sm },
   choiceText: typography.body,
   choiceMark: typography.bodyMedium,

@@ -93,6 +93,7 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
       };
     }
 
+    case 'RESET_ROUND':
     case 'DAY_CHANGED':
       return state.currentRound === 1 ? state : { ...state, currentRound: 1 };
 

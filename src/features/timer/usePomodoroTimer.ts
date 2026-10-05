@@ -21,6 +21,7 @@ export interface PomodoroTimerRuntime {
   pause: () => void;
   resume: () => void;
   reset: () => void;
+  resetRound: () => void;
 }
 
 /** Coordinates the pure timer reducer with the device clock and app lifecycle. */
@@ -228,6 +229,9 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     refreshDailyProgress();
     dispatch({ type: 'RESET', settings });
   }, [settings, refreshDailyProgress]);
+  const resetRound = useCallback(() => {
+    dispatch({ type: 'RESET_ROUND' });
+  }, []);
 
-  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset };
+  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset, resetRound };
 }

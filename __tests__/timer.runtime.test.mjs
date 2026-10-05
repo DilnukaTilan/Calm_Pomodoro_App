@@ -75,3 +75,15 @@ test('legacy runtime snapshots without a date reset their round', () => {
   delete legacySnapshot.localDateKey;
   assert.equal(restoreTimerRuntime(legacySnapshot, DEFAULT_SETTINGS, nowMs).currentRound, 1);
 });
+
+test('manually reset round is preserved in a runtime snapshot', () => {
+  const nowMs = new Date(2026, 9, 5, 12).getTime();
+  const running = timerReducer({ ...createInitialTimerState(DEFAULT_SETTINGS), currentRound: 3 }, {
+    type: 'START', nowMs, sessionId: 'focus-3',
+  });
+  const resetRound = timerReducer(running, { type: 'RESET_ROUND' });
+  const restored = restoreTimerRuntime(createTimerRuntimeSnapshot(resetRound, nowMs), DEFAULT_SETTINGS, nowMs + 1_000);
+  assert.equal(restored.currentRound, 1);
+  assert.equal(restored.status, 'running');
+  assert.equal(restored.endAtMs, running.endAtMs);
+});
