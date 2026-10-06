@@ -36,6 +36,8 @@ The reference establishes the product's intended character:
 
 Do not render the screenshot itself inside the app. It is a design reference only.
 
+The implemented UI extends the mockup with a focus-session count, an optional daily-goal badge, a round-count reset row, a foreground Alarm switch, and a Show goal badge switch. Apply the same quiet hierarchy and grouped-card styling to these additions. The code in `src/theme/tokens.ts` is the current token implementation; update this document and that file together when changing the visual system.
+
 ---
 
 ## 3. Design Principles
@@ -109,6 +111,7 @@ export const lightColors = {
   textSecondary: '#737984',
   textTertiary: '#969AA1',
   textOnAccent: '#FFFFFF',
+  primaryActionText: '#FFFFFF',
 
   accent: '#5F9270',
   accentStrong: '#4F7E5E',
@@ -129,9 +132,9 @@ export const lightColors = {
 } as const;
 ```
 
-### Dark-ready semantic palette
+### Dark semantic palette
 
-Dark mode is not defined by the reference image, so treat this as a scalable extension rather than a pixel-match target.
+Dark and System themes are implemented extensions. Dark mode is not defined by the reference image, so preserve the same hierarchy and contrast rather than treating it as a pixel-match target.
 
 ```ts
 export const darkColors = {
@@ -145,6 +148,7 @@ export const darkColors = {
   textSecondary: '#B8BDB8',
   textTertiary: '#8F9690',
   textOnAccent: '#FFFFFF',
+  primaryActionText: '#141815',
 
   accent: '#78A986',
   accentStrong: '#8AB796',
@@ -171,6 +175,7 @@ export const darkColors = {
 - `surface` fills cards and compact controls.
 - `accent` is the primary active green.
 - `accentStrong` is suitable for the primary button and pressed states.
+- `primaryActionText` is the primary-button label/icon color. It is white in Light and dark in Dark for contrast against each theme's accent button.
 - `ringTrack` is the unfilled timer track.
 - `divider` is for internal settings-row separators.
 - Never use `textSecondary` for important action labels.
@@ -242,6 +247,8 @@ export const typography = {
   },
 } as const;
 ```
+
+The current theme also defines compact app-title, subtitle, and card-value styles for narrow phones. Use those styles only when width makes the default text collide; keep the timer digits dominant.
 
 ### Typography rules
 
@@ -432,8 +439,11 @@ Treat this as guidance; exact values should be verified on device.
 Within the ring:
 
 1. Small uppercase phase label
-2. Large countdown
-3. Decorative leaf mark below the digits
+2. During Focus, a small green `N TODAY` completed-session count below the phase label
+3. Large countdown
+4. Decorative leaf mark below the digits
+
+When `showGoalBadge` is on and today's completed focus count reaches `dailyGoal`, show a small rounded `Today’s Goal` badge with the supplied green-circle/black-check image before the text above the ring. Use `assets/images/goal-checkmark.png` without tinting it, with `accentSoft` behind the badge and `accentStrong` text. Keep it secondary to the countdown. Hide it when the setting is off or the local-day count resets.
 
 Suggested placement:
 
@@ -466,8 +476,7 @@ Primary button:
 - Width: flexible, approximately 230–260 on a 390-width phone
 - Radius: pill
 - Fill: `accentStrong`
-- Text: white
-- Play/pause icon: white
+- Text and play/pause icon: `primaryActionText` (white in Light, dark in Dark)
 - Internal gap: 12
 
 Reset button:
@@ -506,7 +515,7 @@ Suggested metrics:
 
 ### Nature footer
 
-The reference shows layered misty hills/trees and a pale sun.
+The reference shows layered misty hills/trees and a pale sun. The current original SVG uses muted layered hills, a pale sun, and three small bird marks.
 
 Preferred implementation:
 
@@ -515,6 +524,7 @@ Preferred implementation:
 - Keep the footer behind content and non-interactive.
 - Fade into the background near its upper edge.
 - Crop gracefully across different phone heights.
+- On short phones, reduce footer height and let the timer content scroll before compromising the action buttons.
 
 Do not crop this artwork directly out of the mockup image.
 
@@ -577,6 +587,10 @@ Right side may contain:
 - Switch
 - Value + chevron
 
+The Timer Durations card ends with a `Reset round count` row. It shows `Reset` as its trailing value and opens a centered confirmation dialog. The dialog explains that the current timer and completed-focus total stay as they are, with clear Cancel and Reset round actions.
+
+The Notifications card includes an `Alarm` switch between Notification sound and Vibration. It controls sound for completions handled while the app is foregrounded and defaults to off. Disable it while Silent or None is selected. The Goals card includes a `Show goal badge` switch below Daily goal, with a short explanatory subtitle.
+
 Horizontal padding: 16.
 
 ### Row separator
@@ -630,7 +644,7 @@ Do not create a custom switch that loses screen-reader semantics merely for pixe
 
 ---
 
-## 16. Theme Row / Selectable Value Row
+## 16. Theme and Sound Value Rows
 
 Structure:
 
@@ -643,13 +657,15 @@ Theme                                Light  >
 - Chevron: `textSecondary`
 - Entire row is tappable
 
-If theme choices are implemented, present a simple modal/action sheet with:
+The Theme row opens a simple choice dialog with:
 
 - Light
 - Dark
 - System
 
 The default remains Light because the reference is Light.
+
+The Notification sound row uses the same tappable value/chevron language. On Android 8.0+, it opens this app's notification-channel settings so the user can choose the device's default tone, a custom tone, or None; display the selected sound name when available. On other platforms or when the system picker cannot open, use a compact Default/None choice dialog. Keep the row's subtitle and accessibility label in sync with the displayed selection.
 
 ---
 
@@ -685,24 +701,26 @@ Respect reduced-motion preferences where possible.
 
 The app should feel calm even when sessions complete.
 
-Notification sound guidance:
+Completion sound behavior:
 
-- soft chime
-- short duration
-- no harsh alarms
+- Background notifications use the device's notification tone when sound is enabled. Android users can select a custom tone in the app's notification channel.
+- The separate `Alarm` switch controls foreground sound and starts off. Foreground completion can still give haptic/vibration feedback when Vibration is on.
+- The app should not add its own looping or harsh alarm sound.
 
 Haptics:
 
 - light/medium completion pulse
 - optional subtle tap for stepper controls
 
-If `Silent` is enabled, app-triggered sound and vibration must be suppressed.
+If `Silent` is enabled, app-triggered sound and vibration must be suppressed. The Alarm and Vibration switches appear disabled while Silent is on; Alarm is also disabled when Notification sound is None. Turning Silent on clears those two stored switches, so turning it off does not re-enable them automatically.
 
 ---
 
 ## 19. Ad Placement Design Rules
 
 Ads are monetization, not primary content.
+
+The banner implementation is still planned. These are placement constraints for that phase, not a description of the current screens.
 
 Visual rules:
 
@@ -823,19 +841,19 @@ Keep colors and typography in the same theme layer or split into dedicated files
 Idle:
 
 - Accent fill
-- White text/icon
+- `primaryActionText` text/icon
 - Label `Start`
 
 Running:
 
 - Accent fill
-- White pause icon
+- `primaryActionText` pause icon
 - Label `Pause`
 
 Paused:
 
 - Accent fill
-- White play icon
+- `primaryActionText` play icon
 - Label `Resume`
 
 Disabled, if ever needed:
@@ -895,6 +913,11 @@ Preferred:
 - `Resume`
 - `Round 1 of 4`
 - `Next`
+- `0 TODAY` (focus phase only)
+- `Today’s Goal` with a checkmark (only after reaching the goal, when enabled)
+- `Reset round count` / `Reset round`
+- `Alarm`
+- `Show goal badge`
 - `Focus today. A calmer tomorrow.`
 
 Avoid:
@@ -926,6 +949,9 @@ Before accepting a UI implementation, compare it against the reference and verif
 - Row separators are subtle.
 - Switches and steppers are compact but accessible.
 - Nature artwork remains understated.
+- The daily count and optional goal badge stay secondary to the timer.
+- Extra Settings rows and the confirmation/choice dialogs use the same card, spacing, and text tokens.
+- Test the Android system sound picker and the in-app fallback labels on their respective platforms.
 - No UI element visually fights the timer for attention.
 - Ads do not cover or interrupt primary interaction.
 

@@ -33,7 +33,8 @@ Treat `design/DESIGN.md` as the product design source of truth. Treat the refere
 - Expo Notifications for timer-completion notifications
 - Expo Keep Awake for the optional keep-awake behavior
 - Expo Haptics for optional tactile feedback
-- Google AdMob through `react-native-google-mobile-ads`
+- Google AdMob through `react-native-google-mobile-ads` for the planned banner phase
+- A small local Android Expo module for actionable timer notifications and device-selected notification sounds
 
 ### Product scope
 
@@ -50,8 +51,11 @@ Required:
 - Automatic phase transitions based on user settings
 - Local settings persistence
 - Local daily completed-focus count
+- Optional daily-goal badge and a visible daily count during focus
+- Explicit round-count reset from Settings
 - End-of-session notification behavior
-- Sound/vibration/silent preferences
+- Separate background notification sound, foreground alarm, vibration, and silent preferences
+- Android ongoing timer notification with Pause, Resume, and Cancel actions
 - Keep-awake preference
 - Theme preference
 - Google AdMob banner monetization
@@ -89,6 +93,8 @@ The default screen should closely match the reference:
 - Small uppercase phase label above the time.
 - Large `MM:SS` timer value.
 - Small botanical/leaf icon inside the timer ring.
+- During focus, a small `N TODAY` count under the phase label.
+- If enabled and the daily goal is met, a quiet `Today’s Goal` badge with the supplied green-circle/black-check asset above the ring.
 - Large green primary action button.
 - Small circular reset button beside the primary action.
 - Status card showing the current round and next phase.
@@ -120,14 +126,19 @@ Required settings:
 - Short break
 - Long break
 - Rounds before long break
+- Reset round count (with confirmation)
 - Auto-start breaks
 - Auto-start Pomodoros
 - Keep phone awake
 - Notification sound
+- Foreground alarm
 - Vibration
 - Silent
 - Daily goal
+- Show goal badge
 - Theme
+
+On Android 8.0+, the Notification sound row opens the app's Android notification-channel settings so users can choose a device tone. On other platforms or when system settings cannot open, show a simple Default/None choice. The foreground alarm switch is disabled when Silent or None is selected; Vibration is disabled while Silent is on.
 
 The Settings screen must remain functional on smaller phones by scrolling vertically.
 
@@ -137,18 +148,17 @@ The Settings screen must remain functional on smaller phones by scrolling vertic
 
 Prefer a simple feature-oriented structure. Do not add a state-management framework unless complexity materially exceeds the needs of this app.
 
-Recommended structure:
+Current feature structure (omitting starter assets and helpers):
 
 ```text
 .
 ├── AGENTS.md
-├── app.config.ts
+├── app.json
 ├── app/
 │   ├── _layout.tsx
 │   ├── index.tsx
 │   └── settings.tsx
 ├── assets/
-│   ├── icons/
 │   └── images/
 ├── design/
 │   ├── DESIGN.md
@@ -169,6 +179,9 @@ Recommended structure:
 │   │   │   ├── timer.reducer.ts
 │   │   │   ├── timer.selectors.ts
 │   │   │   ├── timer.logic.ts
+│   │   │   ├── timer.runtime.ts
+│   │   │   ├── timer.notification.ts
+│   │   │   ├── TimerProvider.tsx
 │   │   │   └── usePomodoroTimer.ts
 │   │   └── settings/
 │   │       ├── settings.types.ts
@@ -176,8 +189,10 @@ Recommended structure:
 │   │       ├── settings.validation.ts
 │   │       └── SettingsProvider.tsx
 │   ├── lib/
-│   │   ├── ads.ts
 │   │   ├── notifications.ts
+│   │   ├── notification.logic.ts
+│   │   ├── ongoingTimerNotification.ts
+│   │   ├── haptics.ts
 │   │   ├── storage.ts
 │   │   └── date.ts
 │   ├── theme/
@@ -185,13 +200,12 @@ Recommended structure:
 │   │   ├── ThemeProvider.tsx
 │   │   └── useAppTheme.ts
 │   └── utils/
-│       ├── formatDuration.ts
-│       └── clamp.ts
-└── __tests__/
-    ├── timer.logic.test.ts
-    ├── timer.reducer.test.ts
-    └── settings.validation.test.ts
+│       └── formatDuration.ts
+├── modules/notification-sound/  # Android native notification bridge
+└── __tests__/                  # Node .mjs tests for pure logic
 ```
+
+The tree shows the current feature boundaries. `react-native-google-mobile-ads`, ad configuration, and `src/lib/ads.ts` remain planned for the AdMob phase; do not describe them as implemented.
 
 Small differences are acceptable if they improve clarity, but do not collapse all logic into screen files.
 
@@ -223,7 +237,11 @@ interface TimerState {
   status: TimerStatus;
   currentRound: number;
   remainingSeconds: number;
+  remainingMs: number;
+  durationSeconds: number;
   endAtMs: number | null;
+  completedAtMs: number | null;
+  sessionId: string | null;
   completionHandled: boolean;
 }
 ```
@@ -237,6 +255,8 @@ When running:
 3. Derive remaining time from `endAtMs - Date.now()`.
 4. When the app resumes from background, recalculate from the timestamp.
 5. Handle completion exactly once.
+
+Keep millisecond precision across pause/resume, and capture `durationSeconds` when a phase starts so a settings edit cannot change the current ring progress. Persist a validated runtime snapshot with the session ID and completion timestamp. The session ID also prevents replayed focus completions from increasing the daily count twice after a restart.
 
 This timestamp-based approach is mandatory because it prevents significant countdown drift.
 
@@ -285,6 +305,10 @@ Reset means:
 
 If a future product requirement needs a full cycle reset, implement it as a separate action instead of changing this rule silently.
 
+`Reset round count` is a separate confirmed Settings action. It sets `currentRound` to 1 without changing the current phase, timer status, remaining time, or completed-focus history. A change to the configured round limit may also clamp the current round.
+
+At a local calendar-day boundary, reset the daily count and round to 1 without interrupting the current phase or countdown. Apply this on foreground resume and while the app remains open across midnight. Attribute a focus completion to its completion date; an earlier day's completion must not inflate today's count.
+
 ---
 
 ## 7. Settings Model
@@ -301,9 +325,11 @@ interface PomodoroSettings {
   autoStartPomodoros: boolean;
   keepAwake: boolean;
   notificationSound: 'chime' | 'none';
+  foregroundAlarm: boolean;
   vibration: boolean;
   silent: boolean;
   dailyGoal: number;
+  showGoalBadge: boolean;
   theme: 'light' | 'dark' | 'system';
 }
 ```
@@ -320,9 +346,11 @@ const DEFAULT_SETTINGS: PomodoroSettings = {
   autoStartPomodoros: false,
   keepAwake: true,
   notificationSound: 'chime',
+  foregroundAlarm: false,
   vibration: true,
   silent: false,
   dailyGoal: 8,
+  showGoalBadge: true,
   theme: 'light',
 };
 ```
@@ -336,6 +364,8 @@ Recommended safe ranges:
 - Daily goal: 1–20, step 1
 
 All loaded settings must be validated/clamped before use so malformed old storage data cannot break the UI.
+
+`notificationSound: 'chime'` currently means the device's default notification tone, or a custom Android channel tone chosen in system settings. `none` disables app-requested completion sound. Silent overrides sound and vibration; validation stores `foregroundAlarm: false` and `vibration: false` when Silent is enabled. Turning Silent off does not automatically restore those switches.
 
 ---
 
@@ -364,10 +394,13 @@ Daily progress shape:
 interface DailyProgress {
   localDateKey: string; // YYYY-MM-DD in the device's local time
   completedFocusSessions: number;
+  lastCompletedFocusId: string | null;
 }
 ```
 
 When the calendar day changes, start a new daily count at zero.
+
+Store only a compact current runtime snapshot, not a session history. Validate its phase, status, duration, remaining milliseconds, deadline, round, and session ID on restore. A running snapshot past its deadline becomes pending completion; an old or missing date key resets its round to 1. Write completion and daily progress in an order that lets a restart replay safely.
 
 Do not build a historical statistics database in v1.
 
@@ -391,16 +424,18 @@ Use local notifications only.
 
 When a timer starts:
 
-- Request notification permission at a contextually appropriate time, ideally on first timer start rather than immediately on app launch.
-- If permission is granted, schedule one local notification for the expected end time.
-- If the timer is paused or reset, cancel the scheduled notification.
-- If resumed, reschedule it for the new end time.
+- Request notification permission on first timer start rather than app launch.
+- On iOS, schedule one local completion notification for the expected end time.
+- On Android, show a native ongoing countdown notification while running or paused. It has Pause, Resume, and Cancel actions that work while JavaScript is suspended; native state is reconciled when the app resumes. Cancel resets the current phase's timer while preserving its round and completed-focus count.
+- Android schedules a native alarm for background expiry, with an inexact fallback when exact-alarm access is unavailable. On expiry, remove the ongoing notification and show a completion notification if permitted and the app is not foregrounded.
+- Pause/reset/cancel must remove stale completion scheduling. Resume must use the new deadline.
 
 When a session completes in the foreground:
 
 - Show the in-app transition immediately.
-- Use haptics if enabled and not silenced.
-- Avoid duplicate foreground + scheduled completion handling.
+- Use haptics/vibration if enabled and not silenced.
+- Play the device-selected tone only if the separate `foregroundAlarm` setting is enabled and sound is allowed. This setting defaults to off.
+- Suppress the ordinary foreground notification banner and avoid duplicate foreground/background completion feedback.
 
 Notification content should be concise:
 
@@ -408,6 +443,10 @@ Notification content should be concise:
 - Break complete → `Break complete` / `Ready for another focus session?`
 
 `silent` should override app-triggered sound and vibration preferences.
+
+On Android 8.0+, the sound row opens the audible timer-completion notification channel in system settings; show its selected sound name when available. The app's Default/None choice is the fallback elsewhere. Android notification channels are controlled by the OS once created, so test changed sound and vibration preferences on a device. Foreground alarm playback uses the selected Android channel tone; iOS uses an immediate local notification with the default tone and no banner when permitted.
+
+The local Android Expo module requires a native development/build install; Expo Go cannot validate its ongoing notification actions or channel sound behavior.
 
 Respect operating-system permission state. Never crash or block the timer if notifications are denied.
 
@@ -469,7 +508,7 @@ Do not scatter raw hex codes through components.
 
 Default theme: Light.
 
-If dark/system theme support is implemented, components must consume semantic tokens rather than branching on colors locally.
+Dark and System themes are implemented. Components must consume semantic tokens rather than branching on colors locally; System follows the device color scheme.
 
 ---
 
@@ -551,6 +590,7 @@ Owns presentation only:
 
 - progress arc
 - phase label
+- today's completed-focus count during focus
 - formatted timer
 - decorative leaf
 
@@ -603,6 +643,8 @@ A decorative visual only.
 - Must not reduce readability.
 - Keep opacity/subtlety close to the reference.
 - Prefer original vector/illustration artwork created for the app rather than cropping the reference screenshot.
+
+The current artwork is a compact SVG with layered hills, a pale sun, and small bird marks. It may crop or shrink on short phones, while the timer controls remain accessible.
 
 ---
 
@@ -682,9 +724,13 @@ Test pure logic thoroughly:
 - Auto-start on/off behavior
 - Completion handled once
 - Reset behavior
+- Confirmed round-only reset, which leaves the current timer and daily count intact
 - Settings clamping/validation
 - Local-date daily reset logic
+- Cross-midnight round reset while preserving an active countdown
 - Remaining-time calculation from timestamps
+- Runtime restore and replay-safe completion accounting
+- Native notification action reconciliation and foreground/background feedback selection
 
 ### Component tests — recommended
 
@@ -709,9 +755,14 @@ Test on at least:
 - Locked screen during active countdown
 - Notification denied
 - Notification granted
+- Android notification actions during background/suspension and after process restart
+- Android custom/default/none channel sound and independent vibration behavior
+- Foreground alarm on/off and silent override on Android and iOS
 - Offline mode
 - Airplane mode
 - Ad test configuration
+
+The current repository does not yet contain the AdMob dependency, banner component, consent flow, or native ad IDs. Keep the Phase 5 exit criteria as a release gate rather than assuming they pass from the JavaScript tests.
 
 ---
 
@@ -745,7 +796,7 @@ Do not suppress TypeScript errors with `any` unless unavoidable and documented.
 
 1. Confirm Expo + TypeScript project works.
 2. Add Expo Router if not already configured.
-3. Add the required dependencies using Expo-compatible versions.
+3. Add core dependencies using Expo-compatible versions; the AdMob dependency belongs to Phase 5.
 4. Add strict TypeScript and linting.
 5. Add `design/DESIGN.md` and the reference image at the expected paths.
 6. Set up theme tokens.
@@ -800,8 +851,9 @@ Exit criteria:
 3. Add start/pause/resume/reset.
 4. Add phase transitions.
 5. Add round tracking.
-6. Add daily focus completion count.
-7. Add app-state resume correction.
+6. Add daily focus completion count, goal badge selector, and local-day round reset.
+7. Add app-state resume correction and validated runtime restoration.
+8. Make completion replay-safe with a session ID.
 
 Exit criteria:
 
@@ -811,11 +863,11 @@ Exit criteria:
 
 ### Phase 4 — Platform behavior
 
-1. Add local notifications.
-2. Add vibration/haptics behavior.
-3. Add silent override.
+1. Add iOS scheduled completion notifications and Android ongoing native countdown controls/background expiry.
+2. Add independent background notification sound, optional foreground alarm, and vibration/haptics behavior.
+3. Add silent override and Android channel sound selection.
 4. Add keep-awake behavior.
-5. Handle permission denial gracefully.
+5. Handle permission denial and missing native modules gracefully.
 
 Exit criteria:
 
@@ -867,6 +919,8 @@ The Timer screen is complete when all of the following are true:
 - Reset works.
 - Round card correctly reports current round.
 - `Next` correctly predicts the next phase and duration.
+- The focus phase displays today's completed count; the optional goal badge appears only after today's count reaches the configured goal.
+- Settings can reset the round to 1 with confirmation without resetting the active timer or daily total.
 - Navigating to Settings and back does not incorrectly reset a running timer.
 - Background/resume does not introduce meaningful countdown drift.
 - Completion happens once.
@@ -882,6 +936,8 @@ The Settings screen is complete when:
 - Stepper values respect minimum and maximum constraints.
 - Switches use correct persisted values.
 - Silent mode consistently overrides sound/vibration behavior.
+- Foreground Alarm, Show goal badge, and Reset round count behave as described above.
+- Android's sound row opens channel settings on supported devices and displays the selected tone when available.
 - Settings survive app restart.
 - Section/card styling matches the reference.
 - Screen scrolls on smaller phones.
@@ -937,7 +993,10 @@ v1 is done when a user can:
 - Background the app and return without losing accurate remaining time.
 - Receive a completion signal when permissions allow.
 - Continue into short/long breaks according to configured rounds.
+- See today's completed focus count and, when enabled, the goal badge after meeting the daily target.
+- Reset the round count independently of the current timer and completed-focus count.
 - Change all settings shown in the reference UI.
+- Choose whether foreground completion plays an alarm, and use Android's ongoing timer notification controls where supported.
 - Reopen the app and retain preferences.
 - See a visually calm interface closely matching the supplied design reference.
 - Use the app without an account or network connection.

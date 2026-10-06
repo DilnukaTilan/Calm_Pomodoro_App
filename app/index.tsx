@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BotanicalLeaf } from '@/components/BotanicalLeaf';
@@ -79,8 +79,9 @@ export default function TimerScreen() {
 
         <View style={[styles.ringSlot, { minHeight: ringDiameter + (compact ? spacing.base : spacing.xxl) }]}>
           {showGoalBadge ? (
-            <View accessibilityRole="text" style={[styles.goalBadge, { backgroundColor: colors.accentSoft }]}>
-              <Text style={[styles.goalBadgeText, { color: colors.accentStrong }]}>You hit today’s goal!</Text>
+            <View accessible accessibilityRole="text" accessibilityLabel="Today’s Goal achieved" style={[styles.goalBadge, { backgroundColor: colors.accentSoft }]}>
+              <Image source={require('../assets/images/goal-checkmark.png')} style={styles.goalBadgeIcon} resizeMode="contain" accessible={false} />
+              <Text style={[styles.goalBadgeText, { color: colors.accentStrong }]}>Today’s Goal</Text>
             </View>
           ) : null}
           <View style={!compact && !showGoalBadge && styles.lowerRing}>
@@ -148,10 +149,14 @@ const styles = StyleSheet.create({
   goalBadge: {
     alignSelf: 'center',
     borderRadius: radii.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
     marginBottom: spacing.md,
   },
+  goalBadgeIcon: { width: spacing.xl, height: spacing.xl },
   goalBadgeText: { ...typography.caption, fontWeight: '600', textAlign: 'center' },
   lowerRing: { transform: [{ translateY: spacing.base }] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.base },
