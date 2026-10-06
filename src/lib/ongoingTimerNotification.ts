@@ -2,13 +2,14 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 import type { NativeTimerSnapshot } from '../features/timer/timer.notification';
+import { encodeAndroidCompletionFeedback } from './notification.logic';
 
 interface OngoingTimerModule {
   getTimerSnapshot(): NativeTimerSnapshot | null;
   showTimerNotification(
     sessionId: string, phase: string, status: 'running' | 'paused',
     durationSeconds: number, timeMs: number, currentRound: number,
-    roundsBeforeLongBreak: number, playSound: boolean,
+    roundsBeforeLongBreak: number, feedbackFlags: number,
   ): void;
   clearTimerNotification(): void;
   addListener(event: 'onTimerAction', listener: (snapshot: NativeTimerSnapshot) => void): { remove(): void };
@@ -32,14 +33,15 @@ export function listenForNativeTimerActions(listener: (snapshot: NativeTimerSnap
 
 export function showOngoingTimerNotification(
   snapshot: NativeTimerSnapshot, currentRound: number,
-  roundsBeforeLongBreak: number, playSound: boolean,
+  roundsBeforeLongBreak: number, playSound: boolean, vibrate: boolean,
 ): void {
   if (snapshot.status !== 'running' && snapshot.status !== 'paused') return;
   try {
     getModule()?.showTimerNotification(
       snapshot.sessionId, snapshot.phase, snapshot.status,
       snapshot.durationSeconds, snapshot.timeMs, currentRound,
-      roundsBeforeLongBreak, playSound,
+      // The native Expo function supports eight arguments; encode both preferences in the last one.
+      roundsBeforeLongBreak, encodeAndroidCompletionFeedback(playSound, vibrate),
     );
   } catch { /* Native notifications are optional to the timer. */ }
 }

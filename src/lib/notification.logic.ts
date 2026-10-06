@@ -42,6 +42,15 @@ export function shouldPlayCompletionSound(settings: Pick<PomodoroSettings, 'sile
   return !settings.silent && settings.notificationSound === 'chime';
 }
 
+export function shouldPlayForegroundAlarm(settings: Pick<PomodoroSettings, 'foregroundAlarm' | 'silent' | 'notificationSound'>): boolean {
+  return settings.foregroundAlarm && shouldPlayCompletionSound(settings);
+}
+
 export function shouldVibrateOnCompletion(settings: Pick<PomodoroSettings, 'silent' | 'vibration'>): boolean {
   return !settings.silent && settings.vibration;
+}
+
+/** Bit flags shared with the Android timer module's eighth argument. */
+export function encodeAndroidCompletionFeedback(playSound: boolean, vibrate: boolean): number {
+  return (playSound ? 1 : 0) | (vibrate ? 2 : 0);
 }

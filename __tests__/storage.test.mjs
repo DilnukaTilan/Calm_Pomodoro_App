@@ -66,6 +66,7 @@ test('saved settings survive a fresh load through the storage adapter', async ()
     shortBreakMinutes: 12,
     autoStartPomodoros: true,
     notificationSound: 'none',
+    foregroundAlarm: true,
     theme: 'system',
     showGoalBadge: false,
   };

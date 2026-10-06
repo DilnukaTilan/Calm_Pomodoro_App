@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DEFAULT_SETTINGS } from '../src/features/settings/settings.defaults.ts';
-import { formatDeviceNotificationSound, getCompletionMessage, shouldPlayCompletionSound, shouldVibrateOnCompletion } from '../src/lib/notification.logic.ts';
+import { encodeAndroidCompletionFeedback, formatDeviceNotificationSound, getCompletionMessage, shouldPlayCompletionSound, shouldPlayForegroundAlarm, shouldVibrateOnCompletion } from '../src/lib/notification.logic.ts';
 
 test('focus completion names the next break for the configured round', () => {
   assert.deepEqual(getCompletionMessage('focus', 1, 4), {
@@ -28,11 +28,25 @@ test('silent overrides notification sound', () => {
   assert.equal(shouldPlayCompletionSound({ ...DEFAULT_SETTINGS, silent: true }), false);
 });
 
+test('foreground alarm is opt-in and follows the selected notification sound', () => {
+  assert.equal(shouldPlayForegroundAlarm(DEFAULT_SETTINGS), false);
+  assert.equal(shouldPlayForegroundAlarm({ ...DEFAULT_SETTINGS, foregroundAlarm: true }), true);
+  assert.equal(shouldPlayForegroundAlarm({ ...DEFAULT_SETTINGS, foregroundAlarm: true, notificationSound: 'none' }), false);
+  assert.equal(shouldPlayForegroundAlarm({ ...DEFAULT_SETTINGS, foregroundAlarm: true, silent: true }), false);
+});
+
 test('vibration requires its setting and is overridden by silent', () => {
   assert.equal(shouldVibrateOnCompletion(DEFAULT_SETTINGS), true);
   assert.equal(shouldVibrateOnCompletion({ ...DEFAULT_SETTINGS, vibration: false }), false);
   assert.equal(shouldVibrateOnCompletion({ ...DEFAULT_SETTINGS, silent: true }), false);
   assert.equal(shouldVibrateOnCompletion({ ...DEFAULT_SETTINGS, vibration: false, silent: true }), false);
+});
+
+test('Android completion feedback keeps sound and vibration independent', () => {
+  assert.equal(encodeAndroidCompletionFeedback(true, false), 1);
+  assert.equal(encodeAndroidCompletionFeedback(false, true), 2);
+  assert.equal(encodeAndroidCompletionFeedback(true, true), 3);
+  assert.equal(encodeAndroidCompletionFeedback(false, false), 0);
 });
 
 test('device sound label shows the selected tone', () => {

@@ -126,7 +126,6 @@ export default function SettingsScreen() {
           } />
           <SettingsRow
             title="Reset round count"
-            subtitle="Return to round 1 without stopping the timer"
             value="Reset"
             accessibilityLabel={`Reset round count from ${timerState.currentRound} to 1`}
             onPress={() => setShowResetConfirmation(true)}
@@ -147,6 +146,9 @@ export default function SettingsScreen() {
 
         <SettingsSection title="Notifications">
           <SettingsRow title="Notification sound" subtitle={soundValue} accessibilityLabel={`Notification sound, ${soundValue}. Choose notification sound`} onPress={openSoundPicker} showChevron showSeparator />
+          <SettingsRow title="Alarm" showSeparator trailing={
+            <Switch accessibilityLabel="Alarm when a session finishes in the foreground" value={settings.foregroundAlarm} disabled={settings.silent || settings.notificationSound === 'none'} onValueChange={(value) => updateSetting('foregroundAlarm', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
+          } />
           <SettingsRow title="Vibration" showSeparator trailing={
             <Switch accessibilityLabel="Vibration" value={settings.vibration} disabled={settings.silent} onValueChange={(value) => updateSetting('vibration', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
           } />

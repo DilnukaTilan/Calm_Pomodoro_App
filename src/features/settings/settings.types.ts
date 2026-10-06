@@ -7,6 +7,7 @@ export interface PomodoroSettings {
   autoStartPomodoros: boolean;
   keepAwake: boolean;
   notificationSound: 'chime' | 'none';
+  foregroundAlarm: boolean;
   vibration: boolean;
   silent: boolean;
   dailyGoal: number;

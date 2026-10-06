@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: PomodoroSettings = {
   autoStartPomodoros: false,
   keepAwake: true,
   notificationSound: 'chime',
+  foregroundAlarm: false,
   vibration: true,
   silent: false,
   dailyGoal: 8,

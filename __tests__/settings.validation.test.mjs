@@ -74,3 +74,16 @@ test('goal badge preference defaults on and validates persisted changes', () => 
   assert.equal(validateSettings({ showGoalBadge: false }).showGoalBadge, false);
   assert.equal(validateSettings({ showGoalBadge: 'false' }).showGoalBadge, true);
 });
+
+test('foreground alarm defaults off and survives storage validation', () => {
+  assert.equal(validateSettings({}).foregroundAlarm, false);
+  assert.equal(validateSettings({ foregroundAlarm: true }).foregroundAlarm, true);
+  assert.equal(validateSettings({ foregroundAlarm: 'true' }).foregroundAlarm, false);
+});
+
+test('silent turns alarm off and it stays off after silent is disabled', () => {
+  const silenced = validateSettings({ ...DEFAULT_SETTINGS, foregroundAlarm: true, silent: true });
+  assert.equal(silenced.foregroundAlarm, false);
+  assert.equal(validateSettings({ ...silenced, silent: false }).foregroundAlarm, false);
+  assert.equal(validateSettings({ ...silenced, silent: false, foregroundAlarm: true }).foregroundAlarm, true);
+});

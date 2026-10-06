@@ -2,12 +2,12 @@ import * as Application from 'expo-application';
 import * as IntentLauncher from 'expo-intent-launcher';
 import * as Notifications from 'expo-notifications';
 import { requireOptionalNativeModule } from 'expo';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import type { PomodoroSettings } from '../features/settings/settings.types';
 import type { TimerState } from '../features/timer/timer.types';
 import { clearOngoingTimerNotification, showOngoingTimerNotification } from './ongoingTimerNotification';
-import { getCompletionMessage, shouldPlayCompletionSound, type DeviceNotificationSound } from './notification.logic';
+import { getCompletionMessage, shouldPlayCompletionSound, shouldPlayForegroundAlarm, shouldVibrateOnCompletion, type DeviceNotificationSound } from './notification.logic';
 
 const TIMER_NOTIFICATION_ID = 'calm-pomodoro-timer-completion';
 const AUDIBLE_CHANNEL_ID = 'calm-pomodoro-completion-sound-v2';
@@ -17,17 +17,19 @@ export type { DeviceNotificationSound } from './notification.logic';
 
 type SoundNameModule = {
   getChannelSound(channelId: string): Promise<DeviceNotificationSound | null>;
+  playForegroundAlarm(channelId: string): Promise<void>;
 };
 
-// The timer screen already handles a foreground completion. Suppress the OS alert
-// there, while leaving background delivery to the operating system.
+// The timer screen handles foreground completion. Only its explicit iOS alarm
+// notification may play a sound; normal scheduled completion alerts stay hidden.
 if (Platform.OS !== 'web') {
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
+      handleNotification: async (notification) => ({
         shouldShowBanner: false,
         shouldShowList: false,
-        shouldPlaySound: false,
+        shouldPlaySound: Platform.OS === 'ios'
+          && notification.request.content.data?.kind === 'foreground-alarm',
         shouldSetBadge: false,
       }),
     });
@@ -78,6 +80,7 @@ export interface TimerNotificationSpec {
   currentRound: number;
   roundsBeforeLongBreak: number;
   playSound: boolean;
+  vibrate: boolean;
 }
 
 /** Serializes native calls and invalidates work made stale by a quick pause/reset. */
@@ -106,7 +109,7 @@ class TimerNotificationCoordinator {
           status: spec.status,
           durationSeconds: spec.durationSeconds,
           timeMs: spec.timeMs,
-        }, spec.currentRound, spec.roundsBeforeLongBreak, spec.playSound);
+        }, spec.currentRound, spec.roundsBeforeLongBreak, spec.playSound, spec.vibrate);
         return;
       }
       if (spec.status !== 'running') return;
@@ -148,9 +151,38 @@ export function syncTimerCompletionNotification(
       currentRound: state.currentRound,
       roundsBeforeLongBreak: settings.roundsBeforeLongBreak,
       playSound: shouldPlayCompletionSound(settings),
+      vibrate: shouldVibrateOnCompletion(settings),
     }
     : null;
   coordinator.update(spec, requestPermission);
+}
+
+/** Plays the selected notification tone once for a completion handled in-app. */
+export async function playForegroundCompletionAlarm(
+  state: TimerState,
+  settings: PomodoroSettings,
+): Promise<void> {
+  if (!shouldPlayForegroundAlarm(settings) || Platform.OS === 'web') return;
+  try {
+    if (Platform.OS === 'android') {
+      await requireOptionalNativeModule<SoundNameModule>('CalmNotificationSound')
+        ?.playForegroundAlarm(AUDIBLE_CHANNEL_ID);
+      return;
+    }
+    // iOS exposes its default notification tone only through a notification.
+    // This immediate foreground delivery uses that same tone without a banner.
+    if (Platform.OS === 'ios' && await hasPermission(false, true)
+      && AppState.currentState === 'active') {
+      const message = getCompletionMessage(state.phase, state.currentRound, settings.roundsBeforeLongBreak);
+      await Notifications.scheduleNotificationAsync({
+        identifier: `calm-pomodoro-foreground-alarm-${state.sessionId}`,
+        content: { ...message, sound: 'default', data: { kind: 'foreground-alarm' } },
+        trigger: null,
+      });
+    }
+  } catch {
+    // Sound is optional; timer completion must still advance.
+  }
 }
 
 /** Opens this app's audible timer channel, where Android offers device sounds. */

@@ -3,8 +3,8 @@ import { AppState } from 'react-native';
 
 import { createDailyProgress, recordFocusCompletion, rollDailyProgress } from '../../lib/date';
 import { playCompletionHaptic } from '../../lib/haptics';
-import { shouldVibrateOnCompletion } from '../../lib/notification.logic';
-import { syncTimerCompletionNotification } from '../../lib/notifications';
+import { shouldPlayForegroundAlarm, shouldVibrateOnCompletion } from '../../lib/notification.logic';
+import { playForegroundCompletionAlarm, syncTimerCompletionNotification } from '../../lib/notifications';
 import { getNativeTimerSnapshot, listenForNativeTimerActions } from '../../lib/ongoingTimerNotification';
 import { loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime } from '../../lib/storage';
 import type { PomodoroSettings } from '../settings/settings.types';
@@ -107,7 +107,7 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, state.status, state.endAtMs, state.phase, state.currentRound,
     state.sessionId, state.durationSeconds, pausedNotificationRemainingMs,
-    settings.roundsBeforeLongBreak, settings.notificationSound, settings.silent]);
+    settings.roundsBeforeLongBreak, settings.notificationSound, settings.vibration, settings.silent]);
 
   const persistKey = [state.phase, state.status, state.currentRound, state.durationSeconds,
     state.endAtMs, state.completedAtMs, state.sessionId,
@@ -182,6 +182,9 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     foregroundCompletionId.current = null;
     if (completedInForeground && shouldVibrateOnCompletion(settings)) {
       void playCompletionHaptic();
+    }
+    if (completedInForeground && shouldPlayForegroundAlarm(settings)) {
+      void playForegroundCompletionAlarm(completed, settings);
     }
     enqueueWrite(async () => {
       // Commit the pending completion before the count, then the next phase. A restart

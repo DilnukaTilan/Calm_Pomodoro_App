@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationCompat
 import kotlin.math.max
 
 internal object OngoingTimerNotification {
@@ -37,12 +38,13 @@ internal object OngoingTimerNotification {
       "currentRound" to prefs.getInt("currentRound", 1),
       "roundsBeforeLongBreak" to prefs.getInt("roundsBeforeLongBreak", 4),
       "playSound" to prefs.getBoolean("playSound", false),
+      "vibrate" to prefs.getBoolean("vibrate", false),
     )
   }
 
   fun show(context: Context, sessionId: String, phase: String, status: String,
            durationSeconds: Int, timeMs: Long, currentRound: Int,
-           roundsBeforeLongBreak: Int, playSound: Boolean) {
+           roundsBeforeLongBreak: Int, playSound: Boolean, vibrate: Boolean) {
     if (sessionId.isBlank() || phase !in setOf("focus", "shortBreak", "longBreak")
       || status !in setOf("running", "paused") || durationSeconds < 1 || timeMs < 1) return
     val current = snapshot(context)
@@ -50,7 +52,7 @@ internal object OngoingTimerNotification {
     if (current?.get("sessionId") == sessionId && pendingAction(context)
       && (current["status"] != status || current["timeMs"] != timeMs.toDouble())) return
     save(context, sessionId, phase, status, durationSeconds, timeMs, false,
-      currentRound, roundsBeforeLongBreak, playSound)
+      currentRound, roundsBeforeLongBreak, playSound, vibrate)
     if (status == "running") scheduleExpiry(context, sessionId, timeMs) else cancelExpiry(context)
     render(context)
   }
@@ -97,7 +99,7 @@ internal object OngoingTimerNotification {
     save(context, sessionId!!, current["phase"] as String, nextStatus,
       current["durationSeconds"] as Int, nextTimeMs, true,
       current["currentRound"] as Int, current["roundsBeforeLongBreak"] as Int,
-      current["playSound"] as Boolean)
+      current["playSound"] as Boolean, current["vibrate"] as Boolean)
     if (nextStatus == "running") scheduleExpiry(context, sessionId, nextTimeMs)
     else cancelExpiry(context)
     if (nextStatus == "canceled") clear(context) else render(context)
@@ -110,7 +112,7 @@ internal object OngoingTimerNotification {
     save(context, sessionId!!, current["phase"] as String, "expired",
       current["durationSeconds"] as Int, current["timeMs"] as Double,
       true, current["currentRound"] as Int, current["roundsBeforeLongBreak"] as Int,
-      current["playSound"] as Boolean)
+      current["playSound"] as Boolean, current["vibrate"] as Boolean)
     clear(context)
     postCompletion(context, current)
     NotificationSoundModule.emitTimerAction(snapshot(context))
@@ -118,14 +120,15 @@ internal object OngoingTimerNotification {
 
   private fun save(context: Context, sessionId: String, phase: String, status: String,
                    durationSeconds: Int, timeMs: Number, pending: Boolean,
-                   currentRound: Int, roundsBeforeLongBreak: Int, playSound: Boolean) {
+                   currentRound: Int, roundsBeforeLongBreak: Int, playSound: Boolean,
+                   vibrate: Boolean) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
       .putString("sessionId", sessionId).putString("phase", phase)
       .putString("status", status).putInt("durationSeconds", durationSeconds)
       .putLong("timeMs", timeMs.toLong()).putBoolean("pendingAction", pending)
       .putInt("currentRound", currentRound)
       .putInt("roundsBeforeLongBreak", roundsBeforeLongBreak)
-      .putBoolean("playSound", playSound).commit()
+      .putBoolean("playSound", playSound).putBoolean("vibrate", vibrate).commit()
   }
 
   private fun pendingAction(context: Context): Boolean =
@@ -157,6 +160,7 @@ internal object OngoingTimerNotification {
       else -> "Ready for another focus session?"
     }
     val playSound = current["playSound"] as Boolean
+    val vibrate = current["vibrate"] as Boolean
     val channelId = if (playSound) COMPLETION_SOUND_CHANNEL_ID else COMPLETION_SILENT_CHANNEL_ID
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val channel = NotificationChannel(channelId,
@@ -166,9 +170,9 @@ internal object OngoingTimerNotification {
       channel.enableVibration(false)
       manager(context).createNotificationChannel(channel)
     }
-    @Suppress("DEPRECATION")
-    val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-      Notification.Builder(context, channelId) else Notification.Builder(context)
+    // Channel vibration can be changed in Android settings after creation. Silence this
+    // notification when the app's Vibration switch is off, regardless of channel state.
+    val builder = NotificationCompat.Builder(context, channelId).setSilent(!vibrate)
     builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
       .setContentTitle(title).setContentText(body).setAutoCancel(true)
       .setDefaults(if (playSound && Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
@@ -178,6 +182,9 @@ internal object OngoingTimerNotification {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
     manager(context).notify(COMPLETION_NOTIFICATION_ID, builder.build())
+    // setSilent also suppresses channel sound, so play the selected notification tone
+    // separately when sound is enabled but vibration is disabled.
+    if (!vibrate && playSound) NotificationSoundModule.playSelectedSound(context, channelId)
   }
 
   private fun render(context: Context) {

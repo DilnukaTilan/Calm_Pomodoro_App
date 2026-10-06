@@ -44,6 +44,7 @@ export function validateSettings(value: unknown): PomodoroSettings {
     notificationSound: input.notificationSound === 'chime' || input.notificationSound === 'none'
       ? input.notificationSound
       : DEFAULT_SETTINGS.notificationSound,
+    foregroundAlarm: !silent && validateBoolean(input.foregroundAlarm, DEFAULT_SETTINGS.foregroundAlarm),
     vibration: !silent && validateBoolean(input.vibration, DEFAULT_SETTINGS.vibration),
     silent,
     dailyGoal: validateNumber(input.dailyGoal, DEFAULT_SETTINGS.dailyGoal, NUMBER_LIMITS.dailyGoal),
