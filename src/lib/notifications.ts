@@ -1,6 +1,8 @@
 import * as Notifications from 'expo-notifications';
+import * as Application from 'expo-application';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { requireOptionalNativeModule } from 'expo';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 
 import type { PomodoroSettings } from '../features/settings/settings.types';
 import type { TimerState } from '../features/timer/timer.types';
@@ -40,18 +42,40 @@ if (Platform.OS !== 'web') {
 
 async function hasPermission(requestIfNeeded: boolean, playSound: boolean): Promise<boolean> {
   let permission = await Notifications.getPermissionsAsync();
-  const allowed = () => permission.granted
-    || (Platform.OS === 'ios' && (
-      permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
-      || permission.ios?.status === Notifications.IosAuthorizationStatus.EPHEMERAL
-    ));
-
-  if (!allowed() && requestIfNeeded && permission.canAskAgain) {
+  if (!permissionAllowed(permission) && requestIfNeeded && permission.canAskAgain) {
     // Android 13 needs a channel before it will show the permission prompt.
     if (Platform.OS === 'android') await ensureChannel(playSound);
     permission = await Notifications.requestPermissionsAsync();
   }
-  return allowed();
+  return permissionAllowed(permission);
+}
+
+function permissionAllowed(permission: Notifications.NotificationPermissionsStatus): boolean {
+  return permission.granted || (Platform.OS === 'ios' && (
+    permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+    || permission.ios?.status === Notifications.IosAuthorizationStatus.EPHEMERAL
+  ));
+}
+
+export async function isNotificationPermissionDenied(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const permission = await Notifications.getPermissionsAsync();
+  return !permissionAllowed(permission) && permission.status === Notifications.PermissionStatus.DENIED;
+}
+
+/** Opens the app's notification controls after the system permission has been denied. */
+export async function openNotificationPermissionSettings(): Promise<void> {
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 26 && Application.applicationId) {
+    try {
+      await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.APP_NOTIFICATION_SETTINGS, {
+        extra: { 'android.provider.extra.APP_PACKAGE': Application.applicationId },
+      });
+      return;
+    } catch {
+      // Some Android settings apps do not support the direct notification page.
+    }
+  }
+  await Linking.openSettings();
 }
 
 const readyChannels = new Set<string>();

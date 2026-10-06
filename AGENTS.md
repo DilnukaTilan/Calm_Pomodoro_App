@@ -139,6 +139,7 @@ Required settings:
 - Theme
 
 On Android 8.0+, the Notification sound row opens the system notification-tone picker directly so users can choose a device tone. On other platforms or when the picker cannot open, show a simple Default/None choice. The foreground alarm switch is disabled when Silent or None is selected; Vibration is disabled while Silent is on.
+When notification permission is denied, show an `Enable notifications` row at the top of Notifications. It opens this app's system notification controls and disappears when permission is allowed. Refresh permission on return so a running timer can restore its native completion scheduling.
 
 The Settings screen must remain functional on smaller phones by scrolling vertically.
 

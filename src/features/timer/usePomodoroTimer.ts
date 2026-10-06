@@ -146,6 +146,8 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
       if (active) {
         refreshDailyProgress();
         reconcile(Date.now());
+        // Permission may have changed in system settings while the app was away.
+        syncTimerCompletionNotification(stateRef.current, settings, false);
       }
     });
     return () => { subscription.remove(); removeNativeListener(); };

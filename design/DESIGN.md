@@ -589,7 +589,7 @@ Right side may contain:
 
 The Timer Durations card ends with a `Reset round count` row. It shows `Reset` as its trailing value and opens a centered confirmation dialog. The dialog explains that the current timer and completed-focus total stay as they are, with clear Cancel and Reset round actions.
 
-The Notifications card includes an `Alarm` switch between Notification sound and Vibration. It controls sound for completions handled while the app is foregrounded and defaults to off. Disable it while Silent or None is selected. The Goals card includes a `Show goal badge` switch below Daily goal, with a short explanatory subtitle.
+The Notifications card shows an `Enable notifications` row above Notification sound only while system notification permission is denied. Its subtitle reads `Notifications are off for this app`, with `Allow` beside the chevron. The row opens the app's system notification controls and disappears after permission is allowed. It also includes an `Alarm` switch between Notification sound and Vibration. Alarm controls sound for completions handled while the app is foregrounded and defaults to off. Disable it while Silent or None is selected. The Goals card includes a `Show goal badge` switch below Daily goal, with a short explanatory subtitle.
 
 Horizontal padding: 16.
 

@@ -8,7 +8,7 @@ import { StepperControl } from '@/components/StepperControl';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { useSettings } from '@/features/settings/SettingsProvider';
 import { useTimer } from '@/features/timer/TimerProvider';
-import { chooseDeviceNotificationSound, getDeviceNotificationSound, type DeviceNotificationSound } from '@/lib/notifications';
+import { chooseDeviceNotificationSound, getDeviceNotificationSound, isNotificationPermissionDenied, openNotificationPermissionSettings, type DeviceNotificationSound } from '@/lib/notifications';
 import { formatDeviceNotificationSound } from '@/lib/notification.logic';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
@@ -34,6 +34,7 @@ export default function SettingsScreen() {
   const [selection, setSelection] = useState<ChoiceSetting | null>(null);
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
   const [deviceSound, setDeviceSound] = useState<DeviceNotificationSound | undefined>(undefined);
+  const [notificationPermissionDenied, setNotificationPermissionDenied] = useState(false);
   const devicePickerOpen = useRef(false);
   const hasDeviceSoundPicker = Platform.OS === 'android' && Number(Platform.Version) >= 26;
 
@@ -53,6 +54,20 @@ export default function SettingsScreen() {
     });
     return () => { active = false; subscription.remove(); };
   }, [hasDeviceSoundPicker]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void isNotificationPermissionDenied().then((denied) => {
+        if (active) setNotificationPermissionDenied(denied);
+      }).catch(() => {});
+    };
+    refresh();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => { active = false; subscription.remove(); };
+  }, []);
 
   const switchColors = { false: colors.controlInactive, true: colors.accent };
   const horizontalPadding = width <= 350 ? metrics.compactScreenPadding : metrics.screenPadding;
@@ -144,6 +159,17 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title="Notifications">
+          {notificationPermissionDenied ? (
+            <SettingsRow
+              title="Enable notifications"
+              subtitle="Notifications are off for this app"
+              value="Allow"
+              accessibilityLabel="Enable notifications. Notifications are off for this app. Allow in system settings"
+              onPress={() => { void openNotificationPermissionSettings().catch(() => {}); }}
+              showChevron
+              showSeparator
+            />
+          ) : null}
           <SettingsRow title="Notification sound" subtitle={soundValue} accessibilityLabel={`Notification sound, ${soundValue}. Choose notification sound`} onPress={openSoundPicker} showChevron showSeparator />
           <SettingsRow title="Alarm" showSeparator trailing={
             <Switch accessibilityLabel="Alarm when a session finishes in the foreground" value={settings.foregroundAlarm} disabled={settings.silent || settings.notificationSound === 'none'} onValueChange={(value) => updateSetting('foregroundAlarm', value)} trackColor={switchColors} thumbColor={colors.textOnAccent} ios_backgroundColor={colors.controlInactive} />
