@@ -35,20 +35,16 @@ export default function SettingsScreen() {
   const [showResetConfirmation, setShowResetConfirmation] = useState(false);
   const [deviceSound, setDeviceSound] = useState<DeviceNotificationSound | undefined>(undefined);
   const devicePickerOpen = useRef(false);
-
   const hasDeviceSoundPicker = Platform.OS === 'android' && Number(Platform.Version) >= 26;
 
   useEffect(() => {
     if (!hasDeviceSoundPicker) return;
     let active = true;
     const refresh = () => {
+      if (devicePickerOpen.current) return;
       void getDeviceNotificationSound().then((sound) => {
-        if (!active) return;
+        if (!active || devicePickerOpen.current) return;
         setDeviceSound(sound);
-        if (devicePickerOpen.current && sound) {
-          updateSetting('notificationSound', sound.kind === 'none' ? 'none' : 'chime');
-          devicePickerOpen.current = false;
-        }
       }).catch(() => {});
     };
     refresh();
@@ -56,7 +52,7 @@ export default function SettingsScreen() {
       if (state === 'active') refresh();
     });
     return () => { active = false; subscription.remove(); };
-  }, [hasDeviceSoundPicker, updateSetting]);
+  }, [hasDeviceSoundPicker]);
 
   const switchColors = { false: colors.controlInactive, true: colors.accent };
   const horizontalPadding = width <= 350 ? metrics.compactScreenPadding : metrics.screenPadding;
@@ -82,10 +78,13 @@ export default function SettingsScreen() {
       return;
     }
     devicePickerOpen.current = true;
-    void chooseDeviceNotificationSound().then((opened) => {
+    void chooseDeviceNotificationSound(settings.notificationSound === 'none').then(({ opened, sound }) => {
+      devicePickerOpen.current = false;
       if (!opened) {
-        devicePickerOpen.current = false;
         setSelection('notificationSound');
+      } else if (sound) {
+        setDeviceSound(sound);
+        updateSetting('notificationSound', sound.kind === 'none' ? 'none' : 'chime');
       }
     });
   };

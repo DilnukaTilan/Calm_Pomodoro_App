@@ -12,11 +12,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import kotlin.math.max
 
 internal object OngoingTimerNotification {
   private const val CHANNEL_ID = "calm-pomodoro-active-timer-v1"
-  private const val COMPLETION_SOUND_CHANNEL_ID = "calm-pomodoro-completion-sound-v2"
   private const val COMPLETION_SILENT_CHANNEL_ID = "calm-pomodoro-completion-silent-v1"
   private const val NOTIFICATION_ID = 2401
   private const val COMPLETION_NOTIFICATION_ID = 2402
@@ -152,6 +152,7 @@ internal object OngoingTimerNotification {
     val process = android.app.ActivityManager.RunningAppProcessInfo()
     android.app.ActivityManager.getMyMemoryState(process)
     if (process.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
     val phase = current["phase"] as String
     val title = if (phase == "focus") "Focus session complete" else "Break complete"
     val body = when (phase) {
@@ -159,20 +160,28 @@ internal object OngoingTimerNotification {
         "Time for a long break." else "Time for a short break."
       else -> "Ready for another focus session?"
     }
-    val playSound = current["playSound"] as Boolean
+    val playSound = (current["playSound"] as Boolean) && !CompletionSound.isNone(context)
     val vibrate = current["vibrate"] as Boolean
-    val channelId = if (playSound) COMPLETION_SOUND_CHANNEL_ID else COMPLETION_SILENT_CHANNEL_ID
+    val channelId = if (playSound) CompletionSound.ensureChannel(context) else COMPLETION_SILENT_CHANNEL_ID
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val channel = NotificationChannel(channelId,
-        if (playSound) "Timer completions" else "Silent timer completions",
-        NotificationManager.IMPORTANCE_DEFAULT)
-      if (!playSound) channel.setSound(null, null)
-      channel.enableVibration(false)
-      manager(context).createNotificationChannel(channel)
+      if (!playSound) {
+        val channel = NotificationChannel(channelId, "Silent timer completions",
+          NotificationManager.IMPORTANCE_DEFAULT)
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        manager(context).createNotificationChannel(channel)
+      }
     }
-    // Channel vibration can be changed in Android settings after creation. Silence this
-    // notification when the app's Vibration switch is off, regardless of channel state.
-    val builder = NotificationCompat.Builder(context, channelId).setSilent(!vibrate)
+    val channelVibrates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val channel = manager(context).getNotificationChannel(channelId) ?: return
+      if (channel.importance == NotificationManager.IMPORTANCE_NONE) return
+      channel.shouldVibrate()
+    } else false
+    // Let the channel alert only when both feedback switches are on. Otherwise post a
+    // silent notification and deliver each enabled effect separately. A user can enable
+    // channel vibration in system settings, so avoid a second pulse in that case.
+    val channelAlerts = playSound && vibrate
+    val builder = NotificationCompat.Builder(context, channelId).setSilent(!channelAlerts)
     builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
       .setContentTitle(title).setContentText(body).setAutoCancel(true)
       .setDefaults(if (playSound && Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
@@ -182,9 +191,10 @@ internal object OngoingTimerNotification {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     }
     manager(context).notify(COMPLETION_NOTIFICATION_ID, builder.build())
+    if (vibrate && (!channelAlerts || !channelVibrates)) CompletionVibration.pulse(context)
     // setSilent also suppresses channel sound, so play the selected notification tone
-    // separately when sound is enabled but vibration is disabled.
-    if (!vibrate && playSound) NotificationSoundModule.playSelectedSound(context, channelId)
+    // separately when sound is enabled but the channel notification is silent.
+    if (playSound && !channelAlerts) NotificationSoundModule.playSelectedSound(context, channelId)
   }
 
   private fun render(context: Context) {

@@ -1,5 +1,3 @@
-import * as Application from 'expo-application';
-import * as IntentLauncher from 'expo-intent-launcher';
 import * as Notifications from 'expo-notifications';
 import { requireOptionalNativeModule } from 'expo';
 import { AppState, Platform } from 'react-native';
@@ -18,6 +16,8 @@ export type { DeviceNotificationSound } from './notification.logic';
 type SoundNameModule = {
   getChannelSound(channelId: string): Promise<DeviceNotificationSound | null>;
   playForegroundAlarm(channelId: string): Promise<void>;
+  ensureCompletionSoundChannel?(): string | null;
+  pickCompletionSound?(muted: boolean): Promise<{ opened: boolean; sound?: DeviceNotificationSound }>;
 };
 
 // The timer screen handles foreground completion. Only its explicit iOS alarm
@@ -58,6 +58,15 @@ const readyChannels = new Set<string>();
 
 async function ensureChannel(playSound: boolean): Promise<string> {
   const channelId = playSound ? AUDIBLE_CHANNEL_ID : SILENT_CHANNEL_ID;
+  if (Platform.OS === 'android' && playSound) {
+    try {
+      const nativeId = requireOptionalNativeModule<SoundNameModule>('CalmNotificationSound')
+        ?.ensureCompletionSoundChannel?.();
+      if (nativeId) return nativeId;
+    } catch {
+      // Expo Go and older development builds use the default Expo channel.
+    }
+  }
   if (Platform.OS !== 'android' || readyChannels.has(channelId)) return channelId;
   await Notifications.setNotificationChannelAsync(channelId, {
     name: playSound ? 'Timer completions' : 'Silent timer completions',
@@ -205,19 +214,12 @@ export async function getDeviceNotificationSound(): Promise<DeviceNotificationSo
   }
 }
 
-export async function chooseDeviceNotificationSound(): Promise<boolean> {
-  if (Platform.OS !== 'android' || Number(Platform.Version) < 26) return false;
+export async function chooseDeviceNotificationSound(muted: boolean): Promise<{ opened: boolean; sound?: DeviceNotificationSound }> {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 26) return { opened: false };
   try {
-    if (!Application.applicationId) return false;
-    await ensureChannel(true);
-    await IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.CHANNEL_NOTIFICATION_SETTINGS, {
-      extra: {
-        'android.provider.extra.APP_PACKAGE': Application.applicationId,
-        'android.provider.extra.CHANNEL_ID': AUDIBLE_CHANNEL_ID,
-      },
-    });
-    return true;
+    const picker = requireOptionalNativeModule<SoundNameModule>('CalmNotificationSound')?.pickCompletionSound;
+    return picker ? await picker(muted) : { opened: false };
   } catch {
-    return false;
+    return { opened: false };
   }
 }

@@ -138,7 +138,7 @@ Required settings:
 - Show goal badge
 - Theme
 
-On Android 8.0+, the Notification sound row opens the app's Android notification-channel settings so users can choose a device tone. On other platforms or when system settings cannot open, show a simple Default/None choice. The foreground alarm switch is disabled when Silent or None is selected; Vibration is disabled while Silent is on.
+On Android 8.0+, the Notification sound row opens the system notification-tone picker directly so users can choose a device tone. On other platforms or when the picker cannot open, show a simple Default/None choice. The foreground alarm switch is disabled when Silent or None is selected; Vibration is disabled while Silent is on.
 
 The Settings screen must remain functional on smaller phones by scrolling vertically.
 
@@ -428,6 +428,7 @@ When a timer starts:
 - On iOS, schedule one local completion notification for the expected end time.
 - On Android, show a native ongoing countdown notification while running or paused. It has Pause, Resume, and Cancel actions that work while JavaScript is suspended; native state is reconciled when the app resumes. Cancel resets the current phase's timer while preserving its round and completed-focus count.
 - Android schedules a native alarm for background expiry, with an inexact fallback when exact-alarm access is unavailable. On expiry, remove the ongoing notification and show a completion notification if permitted and the app is not foregrounded.
+- For Android background completion, give one notification-usage vibration pulse when Vibration is on and the app and completion channel can post notifications. Keep the app-created completion channel's automatic vibration off, and avoid a second pulse if the user enables channel vibration in system settings.
 - Pause/reset/cancel must remove stale completion scheduling. Resume must use the new deadline.
 
 When a session completes in the foreground:
@@ -444,7 +445,7 @@ Notification content should be concise:
 
 `silent` should override app-triggered sound and vibration preferences.
 
-On Android 8.0+, the sound row opens the audible timer-completion notification channel in system settings; show its selected sound name when available. The app's Default/None choice is the fallback elsewhere. Android notification channels are controlled by the OS once created, so test changed sound and vibration preferences on a device. Foreground alarm playback uses the selected Android channel tone; iOS uses an immediate local notification with the default tone and no banner when permitted.
+On Android 8.0+, the sound row opens the system notification-tone picker and shows the selected sound name when available. The app's Default/None choice is the fallback elsewhere. Android notification channels cannot change sound after creation, so a new audible completion channel is created for a newly selected tone and the previous channel is retired. Test changed sound and vibration preferences on a device. Foreground alarm playback uses the selected Android channel tone; iOS uses an immediate local notification with the default tone and no banner when permitted.
 
 The local Android Expo module requires a native development/build install; Expo Go cannot validate its ongoing notification actions or channel sound behavior.
 
@@ -937,7 +938,7 @@ The Settings screen is complete when:
 - Switches use correct persisted values.
 - Silent mode consistently overrides sound/vibration behavior.
 - Foreground Alarm, Show goal badge, and Reset round count behave as described above.
-- Android's sound row opens channel settings on supported devices and displays the selected tone when available.
+- Android's sound row opens the system notification-tone picker on supported devices and displays the selected tone when available.
 - Settings survive app restart.
 - Section/card styling matches the reference.
 - Screen scrolls on smaller phones.

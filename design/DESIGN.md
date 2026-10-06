@@ -665,7 +665,7 @@ The Theme row opens a simple choice dialog with:
 
 The default remains Light because the reference is Light.
 
-The Notification sound row uses the same tappable value/chevron language. On Android 8.0+, it opens this app's notification-channel settings so the user can choose the device's default tone, a custom tone, or None; display the selected sound name when available. On other platforms or when the system picker cannot open, use a compact Default/None choice dialog. Keep the row's subtitle and accessibility label in sync with the displayed selection.
+The Notification sound row uses the same tappable value/chevron language. On Android 8.0+, it opens the system notification-tone picker directly so the user can choose the device's default tone, a custom tone, or None; display the selected sound name when available. On other platforms or when the system picker cannot open, use a compact Default/None choice dialog. Keep the row's subtitle and accessibility label in sync with the displayed selection.
 
 ---
 
@@ -703,7 +703,7 @@ The app should feel calm even when sessions complete.
 
 Completion sound behavior:
 
-- Background notifications use the device's notification tone when sound is enabled. Android users can select a custom tone in the app's notification channel.
+- Background notifications use the device's notification tone when sound is enabled. Android users can select a custom tone from the Notification sound row. When Vibration is on, Android background completion gives one short pulse if notifications are allowed.
 - The separate `Alarm` switch controls foreground sound and starts off. Foreground completion can still give haptic/vibration feedback when Vibration is on.
 - The app should not add its own looping or harsh alarm sound.
 
