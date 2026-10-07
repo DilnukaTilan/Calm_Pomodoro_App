@@ -525,6 +525,7 @@ Preferred implementation:
 - Fade into the background near its upper edge.
 - Crop gracefully across different phone heights.
 - On short phones, reduce footer height and let the timer content scroll before compromising the action buttons.
+- Hide the footer at viewport widths of 600 dp or more so the centered timer column stays uncluttered on tablets and other wide layouts.
 
 Do not crop this artwork directly out of the mockup image.
 

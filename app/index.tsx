@@ -46,15 +46,18 @@ export default function TimerScreen() {
   const widthDiameter = Math.max(metrics.timerRingMinDiameter, Math.min(metrics.timerRingMaxDiameter, width - 80));
   const ringDiameter = Math.min(widthDiameter, Math.max(230, availableHeight - 390));
   const footerHeight = compact ? 90 : 140;
+  const showNatureFooter = width < metrics.tabletWidthBreakpoint;
 
   return (
     <ScreenContainer style={{ paddingHorizontal: horizontalPadding }}>
-      <View style={[styles.footer, { left: -horizontalPadding, right: -horizontalPadding }]}>
-        <NatureFooter height={footerHeight} />
-      </View>
+      {showNatureFooter ? (
+        <View style={[styles.footer, { left: -horizontalPadding, right: -horizontalPadding }]}>
+          <NatureFooter height={footerHeight} />
+        </View>
+      ) : null}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: compact ? spacing.xxxl : footerHeight - spacing.sm }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: compact || !showNatureFooter ? spacing.xxxl : footerHeight - spacing.sm }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>

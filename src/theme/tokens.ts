@@ -121,6 +121,7 @@ export const metrics = {
   timerRingMaxDiameter: 330,
   contentMaxWidth: 430,
   settingsMaxWidth: 520,
+  tabletWidthBreakpoint: 600,
 } as const;
 
 function createShadows(colors: ThemeColors): { none: ViewStyle; soft: ViewStyle } {
