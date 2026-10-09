@@ -98,6 +98,7 @@ export default function TimerScreen() {
               completedFocusSessionsToday={state.phase === 'focus' ? completedFocusSessionsToday : undefined}
               time={time}
               progress={progress}
+              showStartMarker={state.status === 'running' || state.status === 'paused'}
               timeAccessibilityLabel={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining in ${phaseLabel.toLowerCase()}`}
             />
           </View>

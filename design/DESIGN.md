@@ -177,6 +177,7 @@ export const darkColors = {
 - `accentStrong` is suitable for the primary button and pressed states.
 - `primaryActionText` is the primary-button label/icon color. It is white in Light and dark in Dark for contrast against each theme's accent button.
 - `ringTrack` is the unfilled timer track.
+- `textPrimary` also colors the fixed start marker's border, matching the timer numbers in every theme.
 - `divider` is for internal settings-row separators.
 - Never use `textSecondary` for important action labels.
 - Avoid using error red unless there is a genuine destructive/error state.
@@ -464,7 +465,7 @@ Do not make the internal leaf interactive.
 - Stroke width: about 12–14 depending on diameter
 - Rounded stroke caps
 - Green progress starts at 12 o'clock
-- The reference includes a small circular marker near the top. If implemented, it should represent the progress endpoint, not remain static.
+- While running or paused, show a small green marker with a border that matches the timer numbers at the 12 o'clock start point. Keep it fixed as progress changes, and hide it when the timer resets to idle.
 
 ### Primary actions
 
@@ -830,6 +831,8 @@ export const metrics = {
   primaryButtonHeight: 68,
   resetButtonSize: 66,
   timerRingStroke: 13,
+  timerRingMarkerDiameter: 20,
+  timerRingMarkerBorderWidth: 3,
   contentMaxWidth: 430,
   settingsMaxWidth: 520,
 } as const;

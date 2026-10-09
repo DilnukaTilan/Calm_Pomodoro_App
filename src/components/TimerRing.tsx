@@ -1,8 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, G } from "react-native-svg";
 
 import { BotanicalLeaf } from "@/components/BotanicalLeaf";
-import { metrics, spacing, typography } from "@/theme/tokens";
+import { borders, metrics, spacing, typography } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
 
 type TimerRingProps = {
@@ -11,6 +11,7 @@ type TimerRingProps = {
   completedFocusSessionsToday?: number;
   time: string;
   progress: number;
+  showStartMarker: boolean;
   timeAccessibilityLabel: string;
 };
 
@@ -20,11 +21,13 @@ export function TimerRing({
   completedFocusSessionsToday,
   time,
   progress,
+  showStartMarker,
   timeAccessibilityLabel,
 }: TimerRingProps) {
   const { colors } = useAppTheme();
   const stroke = metrics.timerRingStroke;
-  const radius = (diameter - stroke) / 2;
+  const markerRadius = metrics.timerRingMarkerDiameter / 2;
+  const radius = diameter / 2 - markerRadius - borders.hairline;
   const circumference = 2 * Math.PI * radius;
   const remainingRatio = Math.max(0, Math.min(1, progress));
 
@@ -51,6 +54,22 @@ export function TimerRing({
           transform={`rotate(-90 ${diameter / 2} ${diameter / 2})`}
           fill="none"
         />
+        {showStartMarker ? (
+          <G>
+            <Circle
+              cx={diameter / 2}
+              cy={diameter / 2 - radius}
+              r={markerRadius}
+              fill={colors.textPrimary}
+            />
+            <Circle
+              cx={diameter / 2}
+              cy={diameter / 2 - radius}
+              r={markerRadius - metrics.timerRingMarkerBorderWidth}
+              fill={colors.accent}
+            />
+          </G>
+        ) : null}
       </Svg>
       <View style={styles.contents}>
         <View

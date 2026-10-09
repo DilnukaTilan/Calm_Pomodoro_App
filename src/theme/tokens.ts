@@ -117,6 +117,8 @@ export const metrics = {
   primaryButtonHeight: 68,
   resetButtonSize: 66,
   timerRingStroke: 13,
+  timerRingMarkerDiameter: 20,
+  timerRingMarkerBorderWidth: 3,
   timerRingMinDiameter: 250,
   timerRingMaxDiameter: 330,
   contentMaxWidth: 430,
