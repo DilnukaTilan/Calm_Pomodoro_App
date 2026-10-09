@@ -41,12 +41,16 @@ export default function TimerScreen() {
   const insets = useSafeAreaInsets();
   const availableHeight = height - insets.top - insets.bottom;
   const compact = availableHeight < 690;
+  const veryShort = availableHeight < 590;
   const compactWidth = width <= 350;
   const horizontalPadding = compactWidth ? metrics.compactScreenPadding : metrics.screenPadding;
   const widthDiameter = Math.max(metrics.timerRingMinDiameter, Math.min(metrics.timerRingMaxDiameter, width - 80));
   const ringDiameter = Math.min(widthDiameter, Math.max(230, availableHeight - 390));
-  const footerHeight = compact ? 90 : 140;
+  const footerHeight = veryShort ? 56 : compact ? 90 : 140;
   const showNatureFooter = width < metrics.tabletWidthBreakpoint;
+  const ringSlotExtraHeight = showGoalBadge
+    ? spacing.xl + spacing.base + spacing.md
+    : compact ? spacing.base : spacing.xxl;
 
   return (
     <ScreenContainer style={{ paddingHorizontal: horizontalPadding }}>
@@ -57,7 +61,7 @@ export default function TimerScreen() {
       ) : null}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: compact || !showNatureFooter ? spacing.xxxl : footerHeight - spacing.sm }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: showNatureFooter ? Math.max(spacing.xxxl, footerHeight - spacing.sm) : spacing.xxxl }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
@@ -80,7 +84,7 @@ export default function TimerScreen() {
           </Pressable>
         </View>
 
-        <View style={[styles.ringSlot, { minHeight: ringDiameter + (compact ? spacing.base : spacing.xxl) }]}>
+        <View style={[styles.ringSlot, { minHeight: ringDiameter + ringSlotExtraHeight }]}>
           {showGoalBadge ? (
             <View accessible accessibilityRole="text" accessibilityLabel="Today’s Goal achieved" style={[styles.goalBadge, { backgroundColor: colors.accentSoft }]}>
               <Image source={require('../assets/images/goal-checkmark.png')} style={styles.goalBadgeIcon} resizeMode="contain" accessible={false} />

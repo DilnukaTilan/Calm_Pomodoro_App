@@ -112,7 +112,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   sessionCount: {
-    ...typography.sectionLabel,
+    ...typography.micro,
+    fontWeight: "500",
     letterSpacing: 1.4,
     textAlign: "center",
   },

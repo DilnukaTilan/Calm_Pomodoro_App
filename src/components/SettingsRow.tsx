@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { AppIcon } from "@/components/ui/AppIcon";
 import { borders, metrics, spacing, typography } from "@/theme/tokens";
@@ -14,6 +14,7 @@ type SettingsRowProps = {
   accessibilityLabel?: string;
   showSeparator?: boolean;
   showChevron?: boolean;
+  stackTrailingOnCompact?: boolean;
 };
 
 export function SettingsRow({
@@ -25,8 +26,11 @@ export function SettingsRow({
   accessibilityLabel,
   showSeparator = false,
   showChevron = false,
+  stackTrailingOnCompact = false,
 }: SettingsRowProps) {
   const { colors } = useAppTheme();
+  const { width } = useWindowDimensions();
+  const stackTrailing = stackTrailingOnCompact && width <= 350;
   const content = (
     <>
       <View style={styles.copy}>
@@ -39,7 +43,7 @@ export function SettingsRow({
           </Text>
         ) : null}
       </View>
-      {trailing ??
+      {trailing ? (stackTrailing ? <View style={styles.stackedTrailing}>{trailing}</View> : trailing) :
         (value !== undefined ? (
           <View style={styles.valueGroup}>
             <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.value, { color: colors.textSecondary }]}>
@@ -66,6 +70,7 @@ export function SettingsRow({
         onPress={onPress}
         style={({ pressed }) => [
           styles.row,
+          stackTrailing && styles.stackedRow,
           pressed && { backgroundColor: colors.surfacePressed },
         ]}
       >
@@ -74,7 +79,7 @@ export function SettingsRow({
     );
   }
 
-  return <View style={styles.row}>{content}</View>;
+  return <View style={[styles.row, stackTrailing && styles.stackedRow]}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -86,6 +91,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
+  stackedRow: { alignItems: "stretch", flexDirection: "column", gap: spacing.xs },
+  stackedTrailing: { alignSelf: "flex-end" },
   copy: { flex: 1, minWidth: 0 },
   title: typography.body,
   subtitle: { ...typography.caption, marginTop: spacing.xs },

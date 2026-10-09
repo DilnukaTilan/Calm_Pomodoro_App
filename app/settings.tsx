@@ -126,16 +126,16 @@ export default function SettingsScreen() {
         </View>
 
         <SettingsSection title="Timer Durations">
-          <SettingsRow title="Focus duration" showSeparator trailing={
+          <SettingsRow title="Focus duration" showSeparator stackTrailingOnCompact trailing={
             <StepperControl value={settings.focusMinutes} valueLabel={`${settings.focusMinutes} min`} min={5} max={120} step={5} accessibilityLabel="focus duration" onChange={(value) => updateSetting('focusMinutes', value)} />
           } />
-          <SettingsRow title="Short break" showSeparator trailing={
+          <SettingsRow title="Short break" showSeparator stackTrailingOnCompact trailing={
             <StepperControl value={settings.shortBreakMinutes} valueLabel={`${settings.shortBreakMinutes} min`} min={1} max={30} step={1} accessibilityLabel="short break" onChange={(value) => updateSetting('shortBreakMinutes', value)} />
           } />
-          <SettingsRow title="Long break" showSeparator trailing={
+          <SettingsRow title="Long break" showSeparator stackTrailingOnCompact trailing={
             <StepperControl value={settings.longBreakMinutes} valueLabel={`${settings.longBreakMinutes} min`} min={5} max={60} step={5} accessibilityLabel="long break" onChange={(value) => updateSetting('longBreakMinutes', value)} />
           } />
-          <SettingsRow title="Rounds before long break" showSeparator trailing={
+          <SettingsRow title="Rounds before long break" showSeparator stackTrailingOnCompact trailing={
             <StepperControl value={settings.roundsBeforeLongBreak} min={1} max={10} step={1} accessibilityLabel="rounds before long break" onChange={(value) => updateSetting('roundsBeforeLongBreak', value)} />
           } />
           <SettingsRow
@@ -183,7 +183,7 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title="Goals">
-          <SettingsRow title="Daily goal" subtitle="Target number of focus sessions" showSeparator trailing={
+          <SettingsRow title="Daily goal" subtitle="Target number of focus sessions" showSeparator stackTrailingOnCompact trailing={
             <StepperControl value={settings.dailyGoal} min={1} max={20} step={1} accessibilityLabel="daily goal" onChange={(value) => updateSetting('dailyGoal', value)} />
           } />
           <SettingsRow title="Show goal badge" subtitle="Display when you reach your daily goal" trailing={
@@ -216,7 +216,7 @@ export default function SettingsScreen() {
                 onPress={() => { setShowResetConfirmation(false); resetRound(); }}
                 style={({ pressed }) => [styles.confirmationButton, { backgroundColor: colors.accentStrong }, pressed && { opacity: 0.8 }]}
               >
-                <Text style={[styles.confirmationButtonText, { color: colors.textOnAccent }]}>Reset round</Text>
+                <Text style={[styles.confirmationButtonText, { color: colors.primaryActionText }]}>Reset round</Text>
               </Pressable>
             </View>
           </View>
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   backGlyph: { fontSize: 34, lineHeight: 40, marginTop: -spacing.xs },
   modalRoot: { flex: 1, justifyContent: 'center', paddingHorizontal: metrics.screenPadding },
   modalBackdrop: StyleSheet.absoluteFill,
-  choiceCard: { width: '100%', maxWidth: metrics.settingsMaxWidth, alignSelf: 'center', borderRadius: radii.md, padding: spacing.base },
+  choiceCard: { width: '100%', maxWidth: metrics.contentMaxWidth - spacing.display, alignSelf: 'center', borderRadius: radii.md, padding: spacing.base },
   choiceTitle: { ...typography.bodyMedium, marginBottom: spacing.sm },
   confirmationMessage: typography.body,
   confirmationActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl },
