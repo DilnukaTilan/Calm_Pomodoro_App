@@ -11,7 +11,9 @@
       "icon": "./assets/images/icon.png"
     },
     "android": {
-      "permissions": ["android.permission.USE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#F7F5F0",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -35,6 +37,16 @@
           "dark": {
             "backgroundColor": "#141815",
             "image": "./assets/images/splash-icon-dark.png"
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "useLegacyPackaging": true
           }
         }
       ]
