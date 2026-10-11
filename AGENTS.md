@@ -4,10 +4,11 @@
 
 This file is the implementation contract for AI coding assistants working on this project.
 
-Build a lightweight, polished Pomodoro timer mobile app with **Expo + React Native + TypeScript**. The product has only two primary screens:
+Build a lightweight, polished Pomodoro timer mobile app with **Expo + React Native + TypeScript**. The product has three screens:
 
 1. **Pomodoro Timer**
 2. **Settings**
+3. **Statistics**
 
 The application should feel calm, minimalist, student-friendly, and visually close to the supplied reference UI.
 
@@ -29,7 +30,7 @@ Treat `design/DESIGN.md` as the product design source of truth. Treat the refere
 - TypeScript with strict type checking
 - Expo Router for navigation
 - React Native SVG for the circular timer/progress visualization
-- AsyncStorage for local persistence
+- Expo SQLite for local app persistence; AsyncStorage is read only during migration from older installs
 - Expo Notifications for timer-completion notifications
 - Expo Keep Awake for the optional keep-awake behavior
 - Expo Haptics for optional tactile feedback
@@ -51,6 +52,7 @@ Required:
 - Automatic phase transitions based on user settings
 - Local settings persistence
 - Local daily completed-focus count
+- Local completed-focus history and a calm Statistics screen
 - Optional daily-goal badge and a visible daily count during focus
 - Explicit round-count reset from Settings
 - End-of-session notification behavior
@@ -72,7 +74,6 @@ Not required for v1:
 - Cross-device syncing
 - Tasks/to-do lists
 - Calendar integration
-- Statistics dashboards
 - Subscription system
 - Complex onboarding
 - Server-side APIs
@@ -88,7 +89,7 @@ Do not introduce a backend unless the project owner explicitly expands scope.
 The default screen should closely match the reference:
 
 - Top-left app identity using a small leaf icon, `Pomodoro`, and a short calming subtitle.
-- Top-right Settings icon.
+- Top-right Stats and Settings icons, with Stats immediately left of Settings. Both have 44x44 touch targets.
 - Large centered circular countdown visualization.
 - Small uppercase phase label above the time.
 - Large `MM:SS` timer value.
@@ -143,6 +144,8 @@ When notification permission is denied, show an `Enable notifications` row at th
 
 The Settings screen must remain functional on smaller phones by scrolling vertically.
 
+The Timer header Stats icon opens `/statistics`. Statistics shows today's goal progress and completed focus time, seven local-calendar days of completed sessions, a weekly summary, and all-time totals. It offers confirmed history clearing. A completed focus session counts once; paused, reset, and break sessions do not count. Existing counts migrated from AsyncStorage have no known duration, so they contribute to session counts only.
+
 ---
 
 ## 4. Architecture
@@ -158,7 +161,8 @@ Current feature structure (omitting starter assets and helpers):
 ├── app/
 │   ├── _layout.tsx
 │   ├── index.tsx
-│   └── settings.tsx
+│   ├── settings.tsx
+│   └── statistics.tsx
 ├── assets/
 │   └── images/
 ├── design/
@@ -175,6 +179,8 @@ Current feature structure (omitting starter assets and helpers):
 │   │   ├── StepperControl.tsx
 │   │   └── NatureFooter.tsx
 │   ├── features/
+│   │   ├── statistics/
+│   │   │   └── statistics.ts
 │   │   ├── timer/
 │   │   │   ├── timer.types.ts
 │   │   │   ├── timer.reducer.ts
@@ -190,6 +196,7 @@ Current feature structure (omitting starter assets and helpers):
 │   │       ├── settings.validation.ts
 │   │       └── SettingsProvider.tsx
 │   ├── lib/
+│   │   ├── database.ts
 │   │   ├── notifications.ts
 │   │   ├── notification.logic.ts
 │   │   ├── ongoingTimerNotification.ts
@@ -203,7 +210,7 @@ Current feature structure (omitting starter assets and helpers):
 │   └── utils/
 │       └── formatDuration.ts
 ├── modules/notification-sound/  # Android native notification bridge
-└── __tests__/                  # Node .mjs tests for pure logic
+└── __tests__/                  # Node .mjs logic and in-memory SQLite tests
 ```
 
 The tree shows the current feature boundaries. `react-native-google-mobile-ads`, ad configuration, and `src/lib/ads.ts` remain planned for the AdMob phase; do not describe them as implemented.
@@ -219,13 +226,13 @@ Small differences are acceptable if they improve clarity, but do not collapse al
 Use an explicit type:
 
 ```ts
-type TimerPhase = 'focus' | 'shortBreak' | 'longBreak';
+type TimerPhase = "focus" | "shortBreak" | "longBreak";
 ```
 
 ### Timer status
 
 ```ts
-type TimerStatus = 'idle' | 'running' | 'paused' | 'completed';
+type TimerStatus = "idle" | "running" | "paused" | "completed";
 ```
 
 ### Timer state
@@ -325,13 +332,13 @@ interface PomodoroSettings {
   autoStartBreaks: boolean;
   autoStartPomodoros: boolean;
   keepAwake: boolean;
-  notificationSound: 'chime' | 'none';
+  notificationSound: "chime" | "none";
   foregroundAlarm: boolean;
   vibration: boolean;
   silent: boolean;
   dailyGoal: number;
   showGoalBadge: boolean;
-  theme: 'light' | 'dark' | 'system';
+  theme: "light" | "dark" | "system";
 }
 ```
 
@@ -346,13 +353,13 @@ const DEFAULT_SETTINGS: PomodoroSettings = {
   autoStartBreaks: true,
   autoStartPomodoros: false,
   keepAwake: true,
-  notificationSound: 'chime',
+  notificationSound: "chime",
   foregroundAlarm: false,
   vibration: true,
   silent: false,
   dailyGoal: 8,
   showGoalBadge: true,
-  theme: 'light',
+  theme: "light",
 };
 ```
 
@@ -372,38 +379,21 @@ All loaded settings must be validated/clamped before use so malformed old storag
 
 ## 8. Persistence
 
-Use AsyncStorage and keep storage access behind a small adapter.
+Use `expo-sqlite` as the source of truth for app settings, the timer runtime snapshot, and completed focus history. Keep SQL behind `src/lib/database.ts`, `src/lib/storage.ts`, and the statistics repository function. The local database is `calm-pomodoro.db`.
 
-Suggested keys:
+The Android native notification helper keeps a small local operational mirror of its action and tone state so notification controls work while JavaScript is suspended. It is not a statistics store. Completed-focus records and the JavaScript app's canonical settings/runtime values live in SQLite.
 
-```text
-@calm-pomodoro/settings/v1
-@calm-pomodoro/daily-progress/v1
-@calm-pomodoro/timer-runtime/v1
-```
+Tables:
 
-Persist:
+- `app_state`: validated settings and the compact current timer snapshot.
+- `focus_sessions`: one row per completed focus session, keyed by the timer session ID. Store the completion timestamp, its local `YYYY-MM-DD` date key, and captured duration in seconds.
+- `legacy_daily_counts`: count-only totals imported from the old AsyncStorage daily progress value. These have no known focus duration.
 
-- Settings
-- Daily completed focus count
-- Date associated with daily progress
-- Timer runtime snapshot when useful for process-restoration
+On first database initialization, import the old AsyncStorage settings, daily count, and runtime snapshot once, then remove the old keys after committing the migration marker. Preserve the old daily progress's last session ID as a count-only `focus_sessions` row so a pending completion replay can fill its duration without increasing the count twice. Earlier days have no recoverable history beyond the one saved legacy day.
 
-Daily progress shape:
+At local midnight, today's query returns zero for a day without completions and the round resets to 1 without changing the active countdown. Attribute a focus completion to its completion date, even when the timer started on the previous day. Do not store a second daily count for new completions; derive counts from the unique session rows plus legacy count-only data.
 
-```ts
-interface DailyProgress {
-  localDateKey: string; // YYYY-MM-DD in the device's local time
-  completedFocusSessions: number;
-  lastCompletedFocusId: string | null;
-}
-```
-
-When the calendar day changes, start a new daily count at zero.
-
-Store only a compact current runtime snapshot, not a session history. Validate its phase, status, duration, remaining milliseconds, deadline, round, and session ID on restore. A running snapshot past its deadline becomes pending completion; an old or missing date key resets its round to 1. Write completion and daily progress in an order that lets a restart replay safely.
-
-Do not build a historical statistics database in v1.
+Validate settings and the runtime snapshot on restore. A running snapshot past its deadline becomes pending completion. Commit the focus session row and next timer snapshot in one SQLite transaction before advancing the in-memory state. A repeated session ID cannot increment statistics twice. Keep only the current timer snapshot, not a log of timer ticks.
 
 ---
 
@@ -492,8 +482,10 @@ Routes:
 ```text
 /            -> Pomodoro Timer
 /settings    -> Settings
+/statistics  -> Statistics
 ```
 
+The Timer screen Stats button pushes `/statistics`; its back button returns to Timer.
 The Timer screen Settings button pushes `/settings`.
 
 The Settings screen should use native-feeling back navigation. If a visible back button is added, match the visual language in `DESIGN.md` and do not introduce a large default navigation header that conflicts with the reference.
@@ -570,6 +562,7 @@ expo-router
 react-native-safe-area-context
 react-native-screens
 react-native-svg
+expo-sqlite
 @react-native-async-storage/async-storage
 expo-notifications
 expo-keep-awake
@@ -688,6 +681,7 @@ Required minimums:
 
 Example labels:
 
+- Stats icon → `Open statistics`
 - Settings icon → `Open settings`
 - Reset icon → `Reset current timer`
 - Primary action → `Start focus timer`, `Pause focus timer`, etc.
@@ -703,7 +697,7 @@ Graceful fallback cases:
 
 - Notification permission denied → timer still works.
 - Ad fails to load → leave reserved area unobtrusive or collapse it without blocking content.
-- AsyncStorage read fails → use validated defaults.
+- SQLite read fails → use validated defaults and keep the timer usable.
 - Invalid persisted JSON → ignore/reset only the malformed value.
 - Haptics unavailable → continue silently.
 - Ad consent SDK unavailable in development → do not crash the app.
@@ -732,6 +726,7 @@ Test pure logic thoroughly:
 - Cross-midnight round reset while preserving an active countdown
 - Remaining-time calculation from timestamps
 - Runtime restore and replay-safe completion accounting
+- SQLite migration, unique focus completion rows, seven-day statistics, and confirmed history clearing
 - Native notification action reconciliation and foreground/background feedback selection
 
 ### Component tests — recommended
@@ -763,6 +758,7 @@ Test on at least:
 - Offline mode
 - Airplane mode
 - Ad test configuration
+- Statistics after a legacy-data upgrade, across midnight, and after process restart
 
 The current repository does not yet contain the AdMob dependency, banner component, consent flow, or native ad IDs. Keep the Phase 5 exit criteria as a release gate rather than assuming they pass from the JavaScript tests.
 
@@ -907,6 +903,21 @@ Exit criteria:
 - Core timer works fully offline.
 - No blocker depends on a server.
 
+### Statistics expansion — Local history
+
+1. Add `expo-sqlite` and migrate existing AsyncStorage values once.
+2. Keep validated settings and the current runtime snapshot in SQLite.
+3. Record completed focus sessions by unique session ID in the same transaction as the next timer snapshot.
+4. Add the `/statistics` route with today, seven-day, weekly, and all-time views.
+5. Add a confirmed Clear statistics action; it must preserve settings and the active timer.
+
+Exit criteria:
+
+- Statistics and today's timer count agree after completion, clearing, midnight, and restart.
+- A replayed completion cannot create a second session.
+- Legacy counts survive migration without fabricated focus time.
+- The screen is readable and scrollable on small phones and follows `design/DESIGN.md`.
+
 ---
 
 ## 24. Timer Screen Acceptance Criteria
@@ -923,6 +934,7 @@ The Timer screen is complete when all of the following are true:
 - `Next` correctly predicts the next phase and duration.
 - The focus phase displays today's completed count; the optional goal badge appears only after today's count reaches the configured goal.
 - Settings can reset the round to 1 with confirmation without resetting the active timer or daily total.
+- Stats icon immediately left of Settings opens Statistics; returning preserves the running timer.
 - Navigating to Settings and back does not incorrectly reset a running timer.
 - Background/resume does not introduce meaningful countdown drift.
 - Completion happens once.
@@ -944,6 +956,17 @@ The Settings screen is complete when:
 - Section/card styling matches the reference.
 - Screen scrolls on smaller phones.
 - All controls are accessible.
+
+### Statistics Screen Acceptance Criteria
+
+- The Timer header opens Statistics directly, and its back button returns to Timer.
+- Today shows completed sessions against the current daily goal and known completed focus time.
+- The last seven local calendar days show a selectable, accessible session count chart.
+- Weekly totals, active days, and all-time totals match the SQLite rows.
+- Empty data displays a calm, useful message.
+- Confirmed clearing removes history and today's count while preserving the active timer and settings.
+- Count-only legacy data is identified without inventing focus duration.
+- The screen scrolls and remains usable on a small phone.
 
 ---
 
@@ -996,6 +1019,8 @@ v1 is done when a user can:
 - Receive a completion signal when permissions allow.
 - Continue into short/long breaks according to configured rounds.
 - See today's completed focus count and, when enabled, the goal badge after meeting the daily target.
+- Review today's, seven-day, and all-time completed focus statistics stored locally in SQLite.
+- Clear statistics with confirmation without resetting the timer or settings.
 - Reset the round count independently of the current timer and completed-focus count.
 - Change all settings shown in the reference UI.
 - Choose whether foreground completion plays an alarm, and use Android's ongoing timer notification controls where supported.

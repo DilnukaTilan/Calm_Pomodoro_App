@@ -82,6 +82,7 @@ export const radii = {
 
 export const typography = {
   displayTimer: { fontSize: 64, lineHeight: 70, fontWeight: '400', letterSpacing: -2 },
+  statisticsDisplay: { fontSize: 44, lineHeight: 52, fontWeight: '500' },
   screenTitle: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
   appTitle: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.4 },
   compactAppTitle: { fontSize: 25, lineHeight: 30, fontWeight: '700', letterSpacing: -0.4 },
@@ -124,6 +125,13 @@ export const metrics = {
   contentMaxWidth: 430,
   settingsMaxWidth: 520,
   tabletWidthBreakpoint: 600,
+  statisticsBarTouchWidth: 44,
+  statisticsBarColumnHeight: 156,
+  statisticsChartHeight: 104,
+  statisticsBarMaxHeight: 96,
+  statisticsBarMinHeight: 8,
+  statisticsBarMaxWidth: 30,
+  statisticsBarMinWidth: 8,
 } as const;
 
 function createShadows(colors: ThemeColors): { none: ViewStyle; soft: ViewStyle } {

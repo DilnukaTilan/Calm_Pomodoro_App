@@ -1,95 +1,144 @@
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 import { DEFAULT_SETTINGS } from '../src/features/settings/settings.defaults.ts';
-import { loadSettings, saveSettings, SETTINGS_STORAGE_KEY } from '../src/lib/storage.ts';
-import { createDailyProgress } from '../src/lib/date.ts';
+import { formatFocusTime, lastSevenLocalDateKeys, loadFocusStatistics } from '../src/features/statistics/statistics.ts';
 import { createInitialTimerState, timerReducer } from '../src/features/timer/timer.reducer.ts';
+import { initializeDatabase } from '../src/lib/database.ts';
+import { getLocalDateKey } from '../src/lib/date.ts';
 import {
-  DAILY_PROGRESS_STORAGE_KEY, TIMER_RUNTIME_STORAGE_KEY,
-  loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime,
+  clearFocusStatistics, commitTimerCompletion, loadDailyFocusCount, loadSettings,
+  loadTimerRuntime, saveSettings, saveTimerRuntime,
 } from '../src/lib/storage.ts';
 
-test('loadSettings validates stored data and uses the versioned key', async () => {
-  const storage = {
-    async getItem(key) {
-      assert.equal(key, '@calm-pomodoro/settings/v1');
-      return JSON.stringify({ focusMinutes: 999, silent: true, theme: 'dark' });
+function memoryDatabase() {
+  const sqlite = new DatabaseSync(':memory:');
+  const adapter = {
+    async execAsync(sql) { sqlite.exec(sql); },
+    async runAsync(sql, ...params) { return sqlite.prepare(sql).run(...params); },
+    async getFirstAsync(sql, ...params) { return sqlite.prepare(sql).get(...params) ?? null; },
+    async getAllAsync(sql, ...params) { return sqlite.prepare(sql).all(...params); },
+    async withExclusiveTransactionAsync(work) {
+      sqlite.exec('BEGIN');
+      try {
+        await work(adapter);
+        sqlite.exec('COMMIT');
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
     },
+    close() { sqlite.close(); },
   };
+  return adapter;
+}
 
-  assert.equal(SETTINGS_STORAGE_KEY, '@calm-pomodoro/settings/v1');
-  assert.deepEqual(await loadSettings(storage), {
-    ...DEFAULT_SETTINGS,
-    focusMinutes: 120,
-    vibration: false,
-    silent: true,
-    theme: 'dark',
+test('SQLite migration preserves the old count once and validates settings', async () => {
+  const db = memoryDatabase();
+  const date = new Date(2026, 9, 11, 12);
+  const dateKey = getLocalDateKey(date);
+  const legacy = {
+    settings: JSON.stringify({ focusMinutes: 999, theme: 'dark' }),
+    daily: JSON.stringify({ localDateKey: dateKey, completedFocusSessions: 3, lastCompletedFocusId: 'old-3' }),
+    runtime: null,
+  };
+  await initializeDatabase(db, legacy);
+  await initializeDatabase(db, legacy);
+  assert.equal((await loadSettings(db)).focusMinutes, 120);
+  assert.equal((await loadSettings(db)).theme, 'dark');
+  assert.equal(await loadDailyFocusCount(date, db), 3);
+  const stats = await loadFocusStatistics(date, db);
+  assert.equal(stats.today.sessions, 3);
+  assert.equal(stats.today.focusSeconds, 0);
+  assert.equal(stats.allTimeSessions, 3);
+  assert.equal(stats.hasLegacyCounts, true);
+  db.close();
+});
+
+test('malformed saved settings fall back safely', async () => {
+  const db = memoryDatabase();
+  await initializeDatabase(db, { settings: null, daily: null, runtime: null });
+  await db.runAsync("UPDATE app_state SET value = '{broken' WHERE key = 'settings'");
+  assert.deepEqual(await loadSettings(db), DEFAULT_SETTINGS);
+  db.close();
+});
+
+test('a pending focus completion upgrades its migrated count without counting twice', async () => {
+  const db = memoryDatabase();
+  const startAt = new Date(2026, 9, 11, 10).getTime();
+  const endAt = startAt + 25 * 60_000;
+  await initializeDatabase(db, {
+    settings: null,
+    daily: JSON.stringify({ localDateKey: getLocalDateKey(new Date(endAt)), completedFocusSessions: 1, lastCompletedFocusId: 'focus-1' }),
+    runtime: null,
   });
+  const running = timerReducer(createInitialTimerState(DEFAULT_SETTINGS), { type: 'START', nowMs: startAt, sessionId: 'focus-1' });
+  const completed = timerReducer(running, { type: 'TICK', nowMs: endAt });
+  const next = timerReducer(completed, { type: 'COMPLETE', nowMs: endAt, settings: DEFAULT_SETTINGS });
+  await commitTimerCompletion(completed, next, db);
+  await commitTimerCompletion(completed, next, db);
+  const stats = await loadFocusStatistics(new Date(endAt), db);
+  assert.equal(stats.today.sessions, 1);
+  assert.equal(stats.today.focusSeconds, 1500);
+  assert.equal((await loadTimerRuntime(DEFAULT_SETTINGS, endAt, db)).phase, 'shortBreak');
+  db.close();
 });
 
-test('loadSettings falls back on missing, malformed, or unreadable storage', async () => {
-  for (const getItem of [
-    async () => null,
-    async () => '{broken',
-    async () => { throw new Error('storage unavailable'); },
-  ]) {
-    assert.deepEqual(await loadSettings({ getItem }), DEFAULT_SETTINGS);
-  }
-});
-
-test('saveSettings validates values and reports storage failure', async () => {
-  let saved;
-  const writable = {
-    async setItem(key, value) {
-      assert.equal(key, SETTINGS_STORAGE_KEY);
-      saved = value;
-    },
-  };
-
-  assert.equal(await saveSettings({ ...DEFAULT_SETTINGS, focusMinutes: 999 }, writable), true);
-  assert.equal(JSON.parse(saved).focusMinutes, 120);
-  assert.equal(await saveSettings(DEFAULT_SETTINGS, {
-    async setItem() { throw new Error('storage full'); },
-  }), false);
-});
-
-test('saved settings survive a fresh load through the storage adapter', async () => {
-  const values = new Map();
-  const storage = {
-    async getItem(key) { return values.get(key) ?? null; },
-    async setItem(key, value) { values.set(key, value); },
-  };
-  const updated = {
-    ...DEFAULT_SETTINGS,
-    focusMinutes: 35,
-    shortBreakMinutes: 12,
-    autoStartPomodoros: true,
-    notificationSound: 'none',
-    foregroundAlarm: true,
-    theme: 'system',
-    showGoalBadge: false,
-  };
-
-  assert.equal(await saveSettings(updated, storage), true);
-  assert.deepEqual(await loadSettings(storage), updated);
-});
-
-test('daily progress and runtime use versioned keys and survive reload', async () => {
-  const values = new Map();
-  const storage = {
-    async getItem(key) { return values.get(key) ?? null; },
-    async setItem(key, value) { values.set(key, value); },
-  };
-  const date = new Date(2026, 9, 4);
-  const progress = { ...createDailyProgress(date), completedFocusSessions: 2, lastCompletedFocusId: 'focus-2' };
+test('statistics sum completed sessions by local date and clear without touching runtime or settings', async () => {
+  const db = memoryDatabase();
+  await initializeDatabase(db, { settings: null, daily: null, runtime: null });
+  const today = new Date(2026, 9, 11, 12);
+  await saveSettings({ ...DEFAULT_SETTINGS, focusMinutes: 35 }, db);
   const running = timerReducer(createInitialTimerState(DEFAULT_SETTINGS), {
-    type: 'START', nowMs: 1_000, sessionId: 'focus-3',
+    type: 'START', nowMs: today.getTime(), sessionId: 'in-progress',
   });
-  assert.equal(await saveDailyProgress(progress, storage), true);
-  assert.equal(await saveTimerRuntime(running, storage), true);
-  assert.ok(values.has(DAILY_PROGRESS_STORAGE_KEY));
-  assert.ok(values.has(TIMER_RUNTIME_STORAGE_KEY));
-  assert.deepEqual(await loadDailyProgress(date, storage), progress);
-  assert.equal((await loadTimerRuntime(DEFAULT_SETTINGS, 501_000, storage)).remainingSeconds, 1000);
+  await saveTimerRuntime(running, db, today.getTime());
+  const sessionDay = new Date(2026, 9, 10, 11).getTime();
+  for (const [id, completedAt] of [['a', sessionDay], ['b', sessionDay + 26 * 60_000], ['c', today.getTime()]]) {
+    const state = { ...running, sessionId: id, status: 'completed', endAtMs: null,
+      completedAtMs: completedAt, durationSeconds: 1500, remainingMs: 0, remainingSeconds: 0 };
+    await commitTimerCompletion(state, createInitialTimerState(DEFAULT_SETTINGS), db);
+  }
+  const stats = await loadFocusStatistics(today, db);
+  assert.equal(stats.weekSessions, 3);
+  assert.equal(stats.weekFocusSeconds, 4500);
+  assert.equal(stats.activeDays, 2);
+  assert.equal(stats.today.sessions, 1);
+  assert.equal(stats.allTimeSessions, 3);
+  await saveTimerRuntime(running, db, today.getTime());
+  const runtimeBeforeClear = await db.getFirstAsync("SELECT value FROM app_state WHERE key = 'timer-runtime'");
+  await clearFocusStatistics(db);
+  assert.equal((await loadFocusStatistics(today, db)).allTimeSessions, 0);
+  assert.equal((await loadSettings(db)).focusMinutes, 35);
+  assert.deepEqual(await db.getFirstAsync("SELECT value FROM app_state WHERE key = 'timer-runtime'"), runtimeBeforeClear);
+  assert.equal((await loadTimerRuntime(DEFAULT_SETTINGS, today.getTime(), db)).sessionId, 'in-progress');
+  db.close();
+});
+
+test('a focus session spanning midnight belongs to its local completion date', async () => {
+  const db = memoryDatabase();
+  await initializeDatabase(db, { settings: null, daily: null, runtime: null });
+  const startedAt = new Date(2026, 9, 10, 23, 50).getTime();
+  const endedAt = startedAt + 25 * 60_000;
+  const running = timerReducer(createInitialTimerState(DEFAULT_SETTINGS), {
+    type: 'START', nowMs: startedAt, sessionId: 'midnight-focus',
+  });
+  const completed = timerReducer(running, { type: 'TICK', nowMs: endedAt });
+  const next = timerReducer(completed, { type: 'COMPLETE', nowMs: endedAt, settings: DEFAULT_SETTINGS });
+  await commitTimerCompletion(completed, next, db);
+  await commitTimerCompletion(completed, next, db);
+  assert.equal(await loadDailyFocusCount(new Date(startedAt), db), 0);
+  assert.equal(await loadDailyFocusCount(new Date(endedAt), db), 1);
+  assert.equal((await loadFocusStatistics(new Date(endedAt), db)).today.focusSeconds, 1500);
+  db.close();
+});
+
+test('local week keys survive month boundaries and focus time labels are concise', () => {
+  const keys = lastSevenLocalDateKeys(new Date(2026, 9, 2));
+  assert.deepEqual(keys, [
+    '2026-09-26', '2026-09-27', '2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02',
+  ]);
+  assert.equal(formatFocusTime(0), '0 min');
+  assert.equal(formatFocusTime(75 * 60), '1 hr 15 min');
 });

@@ -74,14 +74,24 @@ export default function TimerScreen() {
               <Text style={[styles.subtitle, compactWidth && styles.compactSubtitle, { color: colors.textSecondary }]}>Focus today. A calmer tomorrow.</Text>
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open settings"
-            onPress={() => router.push('./settings')}
-            style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.6 }]}
-          >
-            <AppIcon name="settings" size={27} color={colors.textPrimary} />
-          </Pressable>
+          <View style={[styles.headerActions, { gap: compactWidth ? 0 : spacing.xs }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open statistics"
+              onPress={() => router.push('/statistics')}
+              style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.6 }]}
+            >
+              <AppIcon name="stats" size={27} color={colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open settings"
+              onPress={() => router.push('/settings')}
+              style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.6 }]}
+            >
+              <AppIcon name="settings" size={27} color={colors.textPrimary} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={[styles.ringSlot, { minHeight: ringDiameter + ringSlotExtraHeight }]}>
@@ -146,12 +156,12 @@ const styles = StyleSheet.create({
   compactTitle: typography.compactAppTitle,
   subtitle: { ...typography.appSubtitle, marginTop: spacing.xs },
   compactSubtitle: typography.compactAppSubtitle,
-  settingsButton: {
+  headerActions: { flexDirection: 'row', marginLeft: spacing.xs },
+  headerButton: {
     width: metrics.controlMinHeight,
     height: metrics.controlMinHeight,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: spacing.sm,
   },
   ringSlot: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   goalBadge: {

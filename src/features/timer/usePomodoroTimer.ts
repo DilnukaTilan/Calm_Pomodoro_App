@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { createDailyProgress, recordFocusCompletion, rollDailyProgress } from '../../lib/date';
+import { getLocalDateKey } from '../../lib/date';
 import { playCompletionHaptic } from '../../lib/haptics';
 import { shouldPlayForegroundAlarm, shouldVibrateOnCompletion } from '../../lib/notification.logic';
 import { playForegroundCompletionAlarm, syncTimerCompletionNotification } from '../../lib/notifications';
 import { getNativeTimerSnapshot, listenForNativeTimerActions } from '../../lib/ongoingTimerNotification';
-import { loadDailyProgress, loadTimerRuntime, saveDailyProgress, saveTimerRuntime } from '../../lib/storage';
+import { clearFocusStatistics, commitTimerCompletion, loadDailyFocusCount, loadTimerRuntime, saveTimerRuntime } from '../../lib/storage';
 import type { PomodoroSettings } from '../settings/settings.types';
 import { createInitialTimerState, timerReducer } from './timer.reducer';
 import { applyNativeTimerSnapshot } from './timer.notification';
@@ -22,6 +22,7 @@ export interface PomodoroTimerRuntime {
   resume: () => void;
   reset: () => void;
   resetRound: () => void;
+  clearStatistics: () => Promise<void>;
 }
 
 /** Coordinates the pure timer reducer with the device clock and app lifecycle. */
@@ -32,7 +33,8 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
   const previousSettings = useRef(settings);
   const stateRef = useRef(state);
-  const dailyProgress = useRef(createDailyProgress(new Date()));
+  const dailyDateKey = useRef(getLocalDateKey(new Date()));
+  const countRefreshId = useRef(0);
   const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
   const completionInFlight = useRef<string | null>(null);
   const foregroundCompletionId = useRef<string | null>(null);
@@ -49,15 +51,14 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   useEffect(() => {
     let active = true;
     const nowMs = Date.now();
-    void Promise.all([loadDailyProgress(new Date(nowMs)), loadTimerRuntime(settings, nowMs)]).then(([progress, restored]) => {
+    void Promise.all([loadDailyFocusCount(new Date(nowMs)), loadTimerRuntime(settings, nowMs)]).then(([count, restored]) => {
       if (!active) return;
-      dailyProgress.current = progress;
-      setCompletedFocusSessionsToday(progress.completedFocusSessions);
+      dailyDateKey.current = getLocalDateKey(new Date());
+      setCompletedFocusSessionsToday(count);
       dispatch({ type: 'RESTORE', state: applyNativeTimerSnapshot(
         restored, getNativeTimerSnapshot(), settings, Date.now(),
       ) });
       setIsLoaded(true);
-      enqueueWrite(() => saveDailyProgress(progress));
     });
     return () => { active = false; };
     // Settings are already loaded before this hook mounts.
@@ -71,13 +72,19 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
   }, [settings]);
 
   const refreshDailyProgress = useCallback(() => {
-    const next = rollDailyProgress(dailyProgress.current, new Date());
-    if (next === dailyProgress.current) return;
-    dailyProgress.current = next;
-    setCompletedFocusSessionsToday(next.completedFocusSessions);
+    const today = new Date();
+    const key = getLocalDateKey(today);
+    if (key === dailyDateKey.current) return;
+    dailyDateKey.current = key;
+    const requestId = ++countRefreshId.current;
+    setCompletedFocusSessionsToday(0);
     dispatch({ type: 'DAY_CHANGED' });
-    enqueueWrite(() => saveDailyProgress(next));
-  }, [enqueueWrite]);
+    void loadDailyFocusCount(today).then((count) => {
+      if (dailyDateKey.current === key && countRefreshId.current === requestId) {
+        setCompletedFocusSessionsToday(count);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (!isLoaded || !isForeground || state.status !== 'running') return;
@@ -189,19 +196,23 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
       void playForegroundCompletionAlarm(completed, settings);
     }
     enqueueWrite(async () => {
-      // Commit the pending completion before the count, then the next phase. A restart
-      // at either boundary replays safely using the stored session ID.
-      await saveTimerRuntime(completed, undefined, completed.completedAtMs ?? Date.now());
-      if (completed.phase === 'focus') {
-        const completedAt = new Date(completed.completedAtMs ?? Date.now());
-        const next = rollDailyProgress(
-          recordFocusCompletion(dailyProgress.current, completedAt, completed.sessionId!), new Date(),
-        );
-        dailyProgress.current = next;
-        setCompletedFocusSessionsToday(next.completedFocusSessions);
-        await saveDailyProgress(next);
+      // The unique session row and next runtime snapshot commit as one SQLite transaction.
+      const next = timerReducer(completed, { type: 'COMPLETE', nowMs: Date.now(), settings });
+      try {
+        await commitTimerCompletion(completed, next);
+        if (completed.phase === 'focus') {
+          const requestId = ++countRefreshId.current;
+          const count = await loadDailyFocusCount(new Date());
+          if (countRefreshId.current === requestId) setCompletedFocusSessionsToday(count);
+        }
+      } catch {
+        // Storage failure must not trap the user on a completed phase.
+        if (completed.phase === 'focus' && completed.completedAtMs !== null
+          && getLocalDateKey(new Date(completed.completedAtMs)) === dailyDateKey.current) {
+          setCompletedFocusSessionsToday((count) => count + 1);
+        }
       }
-      dispatch({ type: 'COMPLETE', nowMs: Date.now(), settings });
+      dispatch({ type: 'RESTORE', state: next });
     });
   }, [isLoaded, state, settings, enqueueWrite]);
 
@@ -238,5 +249,15 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     dispatch({ type: 'RESET_ROUND' });
   }, []);
 
-  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset, resetRound };
+  const clearStatistics = useCallback(async () => {
+    const clearWork = writeQueue.current.catch(() => {}).then(async () => {
+      await clearFocusStatistics();
+      countRefreshId.current += 1;
+      setCompletedFocusSessionsToday(0);
+    });
+    writeQueue.current = clearWork;
+    await clearWork;
+  }, []);
+
+  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset, resetRound, clearStatistics };
 }

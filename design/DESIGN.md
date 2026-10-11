@@ -36,7 +36,7 @@ The reference establishes the product's intended character:
 
 Do not render the screenshot itself inside the app. It is a design reference only.
 
-The implemented UI extends the mockup with a focus-session count, an optional daily-goal badge, a round-count reset row, a foreground Alarm switch, and a Show goal badge switch. Apply the same quiet hierarchy and grouped-card styling to these additions. The code in `src/theme/tokens.ts` is the current token implementation; update this document and that file together when changing the visual system.
+The implemented UI extends the mockup with a focus-session count, an optional daily-goal badge, a round-count reset row, a foreground Alarm switch, a Show goal badge switch, and a Statistics route reached through the Timer header. Apply the same quiet hierarchy and grouped-card styling to these additions. The code in `src/theme/tokens.ts` is the current token implementation; update this document and that file together when changing the visual system.
 
 ---
 
@@ -415,7 +415,7 @@ Use the same botanical leaf silhouette as the Timer screen for the launcher icon
 Visual structure:
 
 ```text
-[leaf] Pomodoro                     [settings]
+[leaf] Pomodoro                [stats][settings]
        Focus today. A calmer tomorrow.
 ```
 
@@ -424,7 +424,8 @@ Suggested metrics:
 - Leaf: 28–30
 - App title: `appTitle`
 - Subtitle: 14–15, `textSecondary`
-- Settings icon touch target: at least 44x44
+- Stats icon immediately left of Settings; both touch targets are at least 44x44.
+- Stats opens `/statistics`; Settings opens `/settings`.
 - Visual icon size: approximately 26
 
 Header should feel aligned, airy, and not like a traditional navigation bar.
@@ -562,6 +563,7 @@ Examples:
 - BEHAVIOR
 - NOTIFICATIONS
 - GOALS
+- PROGRESS
 - APPEARANCE
 
 Style:
@@ -604,6 +606,26 @@ Horizontal padding: 16.
 - 1 px/hairline
 - `divider`
 - Inset to align with row text rather than always spanning the entire card width if that visually matches the target platform.
+
+---
+
+## 13A. Statistics Screen Layout
+
+Statistics follows the Settings screen shell: warm `canvas`, safe-area-aware vertical scrolling, 20–24 horizontal padding, a centered maximum width of about 520 dp, a `screenTitle`, and a compact back button returning to Timer. Reuse `SettingsSection` cards, `sectionLabel`, semantic colors, radii, and text styles. The timer remains the app's dominant visual experience.
+
+Use `typography.statisticsDisplay` for the large Today count. Chart dimensions and the 44 dp bar touch width belong in `metrics` in `src/theme/tokens.ts`; do not hard-code a chart size in the screen.
+
+Screen order:
+
+1. **Today:** a large completed-session number, `of N focus sessions`, a soft green goal progress bar capped visually at 100%, and known completed focus time. The count may exceed the goal in text.
+2. **Last 7 Days:** seven locally dated bars for completed focus sessions, including zero days. Selecting a bar reveals that day's count and known focus time. Each bar must have a full spoken label and a practical touch target; allow horizontal scrolling on narrow screens.
+3. **Weekly summary:** completed sessions, known completed focus time, and active days out of seven. An active day has at least one completed focus session.
+4. **All Time:** completed sessions and known completed focus time in a compact card.
+5. **Your Data:** `Clear statistics` opens a centered confirmation dialog. Explain that history and today's count are removed while the timer and settings remain.
+
+Use the existing `accentStrong`/`accentMuted` for bars, `accentSoft` for the goal track, and `ringTrack` for zero days. Keep charts flat and quiet: no gradients, confetti, streak pressure, or leaderboard styling. Text values remain available independently of bar height and color. Show a gentle empty message before the first completion. A footnote explains that only completed focus sessions count and that data is stored on this device. When legacy daily counts were imported, explain that their durations were not saved.
+
+Focus time is the sum of captured durations for completed focus sessions with known duration. Attribute each full session to its local completion date; do not imply that time was split across midnight. The daily goal uses the current setting, so do not retroactively label historical days as goal successes.
 
 ---
 
@@ -926,6 +948,9 @@ Preferred:
 - `Reset round count` / `Reset round`
 - `Alarm`
 - `Show goal badge`
+- `Statistics`
+- `Last 7 Days`
+- `Clear statistics`
 - `Focus today. A calmer tomorrow.`
 
 Avoid:
@@ -959,6 +984,7 @@ Before accepting a UI implementation, compare it against the reference and verif
 - Nature artwork remains understated.
 - The daily count and optional goal badge stay secondary to the timer.
 - Extra Settings rows and the confirmation/choice dialogs use the same card, spacing, and text tokens.
+- Statistics cards and bars use the same quiet palette and remain readable at 320 dp and with larger text.
 - Test the Android system sound picker and the in-app fallback labels on their respective platforms.
 - No UI element visually fights the timer for attention.
 - Ads do not cover or interrupt primary interaction.
@@ -994,6 +1020,6 @@ Future screens should reuse:
 - subtle dividers
 - calm motion
 
-Potential future features such as statistics, tasks, or focus history should feel like the same product, not a separate design language.
+Potential future features such as tasks or more detailed focus history should feel like the same product, not a separate design language.
 
 Do not add new colors, radii, or text styles unless existing tokens are genuinely insufficient.
