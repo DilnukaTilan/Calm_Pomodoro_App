@@ -34,7 +34,7 @@ Treat `design/DESIGN.md` as the product design source of truth. Treat the refere
 - Expo Notifications for timer-completion notifications
 - Expo Keep Awake for the optional keep-awake behavior
 - Expo Haptics for optional tactile feedback
-- Google AdMob through `react-native-google-mobile-ads` for the planned banner phase
+- Google AdMob through `react-native-google-mobile-ads` for a single interstitial placement when returning from Statistics to Timer
 - A small local Android Expo module for actionable timer notifications and device-selected notification sounds
 
 ### Product scope
@@ -60,7 +60,7 @@ Required:
 - Android ongoing timer notification with Pause, Resume, and Cancel actions
 - Keep-awake preference
 - Theme preference
-- Google AdMob banner monetization
+- Google AdMob interstitial monetization on the Statistics → Timer return transition
 - Responsive phone layout
 - Accessibility basics
 
@@ -213,7 +213,7 @@ Current feature structure (omitting starter assets and helpers):
 └── __tests__/                  # Node .mjs logic and in-memory SQLite tests
 ```
 
-The tree shows the current feature boundaries. `react-native-google-mobile-ads`, ad configuration, and `src/lib/ads.ts` remain planned for the AdMob phase; do not describe them as implemented.
+The tree shows the current feature boundaries. `react-native-google-mobile-ads`, interstitial ad configuration, and `src/lib/ads.ts` remain planned for the AdMob phase; do not describe them as implemented.
 
 Small differences are acceptable if they improve clarity, but do not collapse all logic into screen files.
 
@@ -485,8 +485,19 @@ Routes:
 /statistics  -> Statistics
 ```
 
-The Timer screen Stats button pushes `/statistics`; its back button returns to Timer.
-The Timer screen Settings button pushes `/settings`.
+The Timer screen Stats button pushes `/statistics`.
+
+When the user leaves Statistics to return to Timer, attempt at most **one AdMob interstitial** for that user-initiated return event. Start loading the interstitial only for the current Statistics visit after consent permits ad requests. When Back is triggered:
+
+- Guard the transition immediately so repeated taps cannot trigger duplicate ads or navigation.
+- If an eligible interstitial is already loaded, show it once and return to Timer after dismissal.
+- If the ad is not loaded, cannot be shown, consent does not allow an ad request, the device is offline, or showing fails, return to Timer immediately.
+- Never wait on the Statistics screen for an interstitial to finish loading.
+- Android hardware Back must use the same guarded return path.
+- If a native swipe-back gesture cannot be intercepted reliably, disable that gesture for the Statistics route only and use the compact in-screen Back control.
+- Keep the Timer provider/runtime mounted and accurate while Statistics or the interstitial is visible.
+
+The Timer screen Settings button pushes `/settings`. Do not show ads when navigating to or from Settings.
 
 The Settings screen should use native-feeling back navigation. If a visible back button is added, match the visual language in `DESIGN.md` and do not introduce a large default navigation header that conflicts with the reference.
 
@@ -514,38 +525,63 @@ Important: AdMob requires native configuration and therefore a development build
 
 ### v1 ad format
 
-Use **banner ads only**.
+Use **interstitial ads only**.
 
-Recommended behavior:
+Do not implement:
 
-- Use an anchored adaptive banner.
-- Reserve layout space so ad loading does not cause major content jumps.
-- Never overlay the timer controls.
-- Do not place an ad inside the circular timer.
-- Do not show interstitials at timer completion.
-- Do not show rewarded ads as a prerequisite for basic timer features.
+- banner ads
+- rewarded ads
+- rewarded interstitials
+- app-open ads
+- native ads
+- any other ad format
 
-For the calmest Timer experience, the preferred policy is:
+Do not reserve ad space in the Timer, Settings, or Statistics layouts.
 
-- Timer screen: banner may appear near the bottom safe area when the timer is idle/paused.
-- While a focus timer is actively running: hiding the banner is acceptable if desired for focus purity.
-- Settings screen: banner may appear after settings content or in a reserved bottom area without covering controls.
+### The only allowed placement
 
-If revenue requirements later change, revise this policy explicitly rather than adding intrusive formats ad hoc.
+The only permitted ad opportunity is a user-initiated navigation from **Statistics back to Timer**.
+
+Behavior:
+
+- Entering Statistics never shows an ad.
+- Timer → Statistics never shows an ad.
+- Navigating to or from Settings never shows an ad.
+- App launch/resume never shows an ad.
+- Timer start, pause, resume, reset, focus/break completion, phase transitions, and notification actions never show an ad.
+- Timer completion must never trigger an interstitial.
+
+For each Statistics visit:
+
+1. After consent state permits ad requests, begin loading one interstitial for that visit.
+2. Keep Statistics fully usable while it loads.
+3. When the user initiates Back, guard the return immediately.
+4. If the interstitial is already loaded and eligible, show it once.
+5. After dismissal, return to Timer.
+6. If it is not loaded, unavailable, disallowed by consent, offline, or fails to show, return to Timer immediately.
+7. Never keep the user on Statistics waiting for the ad to load.
+8. Dispose/reset the per-visit interstitial state after the return completes. A later Statistics visit may load a fresh interstitial.
+
+Repeated Back taps must not produce multiple ad shows or duplicate navigation. Android hardware Back must use the same guarded behavior. If native swipe-back cannot be intercepted reliably, disable it for Statistics only.
+
+The running timer must not be paused, reset, recreated, rescheduled, or otherwise changed because an interstitial is loading or visible.
 
 ### Development safety
 
-- Use Google's official test ad unit IDs in development.
-- Never click live ads during testing.
-- Store production ad unit IDs in environment-backed configuration.
+- Use Google's official **test interstitial ad unit ID** in development.
+- Store the production interstitial ad unit ID in environment-backed configuration.
+- Never use or click production ads during testing.
 - AdMob app IDs are native-build configuration; configure them through the package's Expo config plugin using its current documented schema.
-- Do not guess obsolete plugin keys. Verify the package's installed-version documentation during implementation.
+- Do not guess obsolete plugin keys or event APIs. Verify the installed package version's documentation during implementation.
+- Test the actual interstitial presentation in a native development build.
 
 ### Privacy / consent
 
 Before production release:
 
 - Implement the consent flow required for applicable regions using the current Google UMP/consent tooling exposed by the ads package or recommended by Google.
+- Do not request/show an interstitial when consent state does not allow an ad request.
+- The app's timer, settings, and statistics must remain fully usable when ads cannot be requested.
 - Provide a privacy policy URL in store metadata.
 - Ensure store privacy/data-safety declarations match the actual SDK behavior.
 
@@ -696,7 +732,7 @@ The timer must remain usable if optional platform features fail.
 Graceful fallback cases:
 
 - Notification permission denied → timer still works.
-- Ad fails to load → leave reserved area unobtrusive or collapse it without blocking content.
+- Interstitial unavailable, not loaded, disallowed by consent, offline, or show failure → return from Statistics to Timer immediately without blocking navigation or changing the timer.
 - SQLite read fails → use validated defaults and keep the timer usable.
 - Invalid persisted JSON → ignore/reset only the malformed value.
 - Haptics unavailable → continue silently.
@@ -757,10 +793,17 @@ Test on at least:
 - Foreground alarm on/off and silent override on Android and iOS
 - Offline mode
 - Airplane mode
-- Ad test configuration
+- Ad test interstitial configuration
+- Statistics → Timer with a loaded test interstitial: one show, dismissal, then one return
+- Statistics → Timer when the interstitial is not loaded: immediate return with no wait
+- Interstitial show failure/offline/consent-unavailable fallback: immediate return
+- Repeated Statistics Back taps: at most one ad show and one navigation
+- Android hardware Back from Statistics follows the same guarded behavior
+- No ads on Timer → Statistics, Settings navigation, app launch/resume, or timer completion
+- Active timer remains accurate while Statistics and the interstitial are visible
 - Statistics after a legacy-data upgrade, across midnight, and after process restart
 
-The current repository does not yet contain the AdMob dependency, banner component, consent flow, or native ad IDs. Keep the Phase 5 exit criteria as a release gate rather than assuming they pass from the JavaScript tests.
+The current repository does not yet contain the AdMob dependency, interstitial helper, consent flow, or native ad IDs. Keep the Phase 5 exit criteria as a release gate rather than assuming they pass from the JavaScript tests.
 
 ---
 
@@ -877,15 +920,21 @@ Exit criteria:
 1. Add `react-native-google-mobile-ads`.
 2. Add Expo native config using the installed package's current documentation.
 3. Set up development builds.
-4. Use test IDs.
-5. Add adaptive banner component.
-6. Add consent/privacy handling for production readiness.
-7. Verify that ads never cover controls or destabilize layout.
+4. Use Google's official test interstitial ID in development and environment-backed production IDs.
+5. Add consent/privacy handling for production readiness.
+6. Add a small interstitial helper with per-Statistics-visit loading and a one-show guard.
+7. Integrate the single allowed placement on Statistics → Timer return, including the visible Back control and Android hardware Back.
+8. If the interstitial is unavailable, not loaded, disallowed by consent, offline, or fails to show, navigate to Timer immediately without waiting.
+9. Verify that no banner, rewarded, rewarded-interstitial, app-open, native, or other ad format is implemented.
+10. Verify that the active timer remains accurate while Statistics and the interstitial are visible.
 
 Exit criteria:
 
-- Test banner loads in a native development build.
-- The app behaves correctly when an ad fails to load.
+- A test interstitial can show at most once on a Statistics → Timer return in a native development build.
+- Dismissal returns to Timer exactly once.
+- Not-loaded/failure/offline/consent-unavailable paths return to Timer immediately.
+- No other navigation or timer event shows an ad.
+- The app remains fully usable when ads cannot load.
 
 ### Phase 6 — Polish and release hardening
 
@@ -983,7 +1032,7 @@ Guidelines:
 - Keep image assets optimized.
 - Avoid network dependencies for core behavior.
 
-The timer must work without internet access. Ads may naturally fail or disappear offline without affecting functionality.
+The timer must work without internet access. When offline or when an interstitial is unavailable, Statistics → Timer navigation must continue immediately without waiting and without affecting timer accuracy.
 
 ---
 
@@ -1027,6 +1076,6 @@ v1 is done when a user can:
 - Reopen the app and retain preferences.
 - See a visually calm interface closely matching the supplied design reference.
 - Use the app without an account or network connection.
-- See properly integrated, non-blocking AdMob banner ads in production-capable native builds.
+- When eligible and already loaded, see at most one properly integrated AdMob interstitial while returning from Statistics to Timer in a production-capable native build; if no ad is ready, return immediately with no delay. No other ad format or placement is part of v1.
 
 Do not expand beyond this definition without an explicit product decision.

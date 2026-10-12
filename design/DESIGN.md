@@ -613,6 +613,8 @@ Horizontal padding: 16.
 
 Statistics follows the Settings screen shell: warm `canvas`, safe-area-aware vertical scrolling, 20–24 horizontal padding, a centered maximum width of about 520 dp, a `screenTitle`, and a compact back button returning to Timer. Reuse `SettingsSection` cards, `sectionLabel`, semantic colors, radii, and text styles. The timer remains the app's dominant visual experience.
 
+The back control itself keeps the normal app visual language. Monetization is not represented as an in-screen component: after the user initiates Statistics → Timer navigation, an eligible already-loaded interstitial may appear before Timer becomes visible. There must be no ad placeholder, banner area, loading state, or monetization-specific spacing on Statistics. If no interstitial is ready, navigation returns to Timer immediately.
+
 Use `typography.statisticsDisplay` for the large Today count. Chart dimensions and the 44 dp bar touch width belong in `metrics` in `src/theme/tokens.ts`; do not hard-code a chart size in the screen.
 
 Screen order:
@@ -748,24 +750,34 @@ If `Silent` is enabled, app-triggered sound and vibration must be suppressed. Th
 
 Ads are monetization, not primary content.
 
-The banner implementation is still planned. These are placement constraints for that phase, not a description of the current screens.
+The v1 monetization design permits **interstitial ads only**, and only on the user-initiated transition from **Statistics back to Timer**.
 
-Visual rules:
+### Layout rules
 
-- Never place ads inside the timer ring.
-- Never place ads between the timer value and primary action.
-- Never allow an ad to cover Settings controls.
-- Reserve or gracefully allocate space so the interface does not jump dramatically when an ad loads.
-- Keep clear separation between ad content and app controls.
+- Do not place ads inside the Timer, Settings, or Statistics layouts.
+- Do not reserve banner space.
+- Do not add ad placeholders, ad cards, ad containers, loading skeletons, or empty monetization gaps.
+- Do not move, shrink, or reflow app content based on ad availability.
+- Do not implement banner, rewarded, rewarded-interstitial, app-open, native, or other ad-format UI.
+- The Timer, Settings, and Statistics screens must look the same whether an interstitial is eligible or not.
 
-Preferred hierarchy:
+### Transition behavior
 
-1. Timer and controls
-2. Round/status information
-3. Decorative content
-4. Ad area
+- Entering Statistics does not show an ad.
+- Timer → Statistics does not show an ad.
+- Settings navigation does not show an ad.
+- Timer start, pause, resume, reset, or completion does not show an ad.
+- When the user returns from Statistics to Timer, an already-loaded eligible interstitial may appear full-screen.
+- Show at most one interstitial for that return event.
+- If the interstitial is not ready or fails, return to Timer immediately; do not display a custom waiting screen or loading spinner.
+- Repeated Back taps must not produce stacked or repeated interstitials.
+- The active timer continues accurately while the full-screen ad is visible.
 
-On short screens, app functionality takes priority over decorative imagery. Reduce/crop the nature footer before compromising primary controls.
+### Visual treatment
+
+Use the ad SDK's native full-screen presentation. Do not skin the interstitial, wrap it in app-branded chrome, or create custom ad-like surfaces. The app UI should simply transition from Statistics to the system/SDK-owned interstitial when shown, then continue to Timer after dismissal.
+
+The monetization flow must remain visually subordinate to the core focus experience.
 
 ---
 
@@ -987,7 +999,7 @@ Before accepting a UI implementation, compare it against the reference and verif
 - Statistics cards and bars use the same quiet palette and remain readable at 320 dp and with larger text.
 - Test the Android system sound picker and the in-app fallback labels on their respective platforms.
 - No UI element visually fights the timer for attention.
-- Ads do not cover or interrupt primary interaction.
+- No banner/ad placeholder appears in any screen layout; the only permitted monetization surface is the full-screen Statistics → Timer interstitial, which causes no app-layout shift and never blocks navigation while waiting to load.
 
 ---
 
