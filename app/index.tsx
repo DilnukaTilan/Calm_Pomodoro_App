@@ -14,7 +14,7 @@ import { selectNextPhase, selectShowGoalBadge } from '@/features/timer/timer.sel
 import { getAdjacentPhase, type PhaseSwipeDirection } from '@/features/timer/timer.phaseSelection';
 import { useTimer } from '@/features/timer/TimerProvider';
 import type { TimerPhase } from '@/features/timer/timer.types';
-import { metrics, radii, spacing, typography } from '@/theme/tokens';
+import { borders, metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 import { formatDuration } from '@/utils/formatDuration';
 
@@ -32,6 +32,7 @@ export default function TimerScreen() {
     selectPhase(getAdjacentPhase(state.phase, direction));
   }, [state.phase, selectPhase]);
   const showGoalBadge = selectShowGoalBadge(completedFocusSessionsToday, settings);
+  const sessionLabel = completedFocusSessionsToday === 1 ? 'session' : 'sessions';
   const remainingSeconds = state.remainingSeconds;
   const time = formatDuration(remainingSeconds);
   const progress = state.durationSeconds > 0
@@ -49,9 +50,7 @@ export default function TimerScreen() {
   const horizontalPadding = compactWidth ? metrics.compactScreenPadding : metrics.screenPadding;
   const widthDiameter = Math.max(metrics.timerRingMinDiameter, Math.min(metrics.timerRingMaxDiameter, width - 80));
   const ringDiameter = Math.min(widthDiameter, Math.max(230, availableHeight - 390));
-  const ringSlotExtraHeight = showGoalBadge
-    ? spacing.xl + spacing.base + spacing.md
-    : compact ? spacing.base : spacing.xxl;
+  const ringSlotExtraHeight = spacing.xl + spacing.base + spacing.md;
 
   return (
     <ScreenContainer style={{ paddingHorizontal: horizontalPadding }}>
@@ -91,25 +90,39 @@ export default function TimerScreen() {
         </View>
 
         <View style={[styles.ringSlot, { minHeight: ringDiameter + ringSlotExtraHeight }]}>
-          {showGoalBadge ? (
-            <View accessible accessibilityRole="text" accessibilityLabel="Today’s Goal achieved" style={[styles.goalBadge, { backgroundColor: colors.accentSoft }]}>
-              <Image source={require('../assets/images/goal-checkmark.png')} style={styles.goalBadgeIcon} resizeMode="contain" accessible={false} />
-              <Text style={[styles.goalBadgeText, { color: colors.accentStrong }]}>Today’s Goal</Text>
-            </View>
-          ) : null}
-          <View style={!compact && !showGoalBadge && styles.lowerRing}>
-            <TimerRing
-              diameter={ringDiameter}
-              phase={state.phase}
-              phaseLabel={phaseLabel.toUpperCase()}
-              time={time}
-              progress={progress}
-              showStartMarker={state.status === 'running' || state.status === 'paused'}
-              timeAccessibilityLabel={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining in ${phaseLabel.toLowerCase()}`}
-              selectionDisabled={state.status === 'completed'}
-              onPhaseSwipe={handlePhaseSwipe}
-            />
+          <View style={styles.dailyProgress}>
+            <Text
+              accessibilityRole="text"
+              accessibilityLabel={`${completedFocusSessionsToday} focus ${sessionLabel} completed today`}
+              style={[styles.focusCount, { color: colors.textSecondary }]}
+            >
+              {completedFocusSessionsToday} {sessionLabel} today
+            </Text>
+            {showGoalBadge ? (
+              <>
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[styles.dailyProgressDivider, { backgroundColor: colors.divider }]}
+                />
+                <View accessible accessibilityRole="text" accessibilityLabel="Today’s Goal achieved" style={[styles.goalBadge, { backgroundColor: colors.accentSoft }]}>
+                  <Image source={require('../assets/images/goal-checkmark.png')} style={styles.goalBadgeIcon} resizeMode="contain" accessible={false} />
+                  <Text style={[styles.goalBadgeText, { color: colors.accentStrong }]}>Today’s Goal</Text>
+                </View>
+              </>
+            ) : null}
           </View>
+          <TimerRing
+            diameter={ringDiameter}
+            phase={state.phase}
+            phaseLabel={phaseLabel.toUpperCase()}
+            time={time}
+            progress={progress}
+            showStartMarker={state.status === 'running' || state.status === 'paused'}
+            timeAccessibilityLabel={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining in ${phaseLabel.toLowerCase()}`}
+            selectionDisabled={state.status === 'completed'}
+            onPhaseSwipe={handlePhaseSwipe}
+          />
         </View>
 
         <View style={styles.actions}>
@@ -161,19 +174,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ringSlot: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  dailyProgress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    maxWidth: '100%',
+    minHeight: spacing.xl + spacing.base,
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  focusCount: { ...typography.caption, flexShrink: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  dailyProgressDivider: { width: borders.hairline, height: spacing.lg },
   goalBadge: {
     alignSelf: 'center',
+    flexShrink: 1,
     borderRadius: radii.pill,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
-    marginBottom: spacing.md,
   },
   goalBadgeIcon: { width: spacing.xl, height: spacing.xl },
-  goalBadgeText: { ...typography.caption, fontWeight: '600', textAlign: 'center' },
-  lowerRing: { transform: [{ translateY: spacing.base }] },
+  goalBadgeText: { ...typography.caption, flexShrink: 1, fontWeight: '600', textAlign: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.base },
   resetButton: {
     width: metrics.resetButtonSize,

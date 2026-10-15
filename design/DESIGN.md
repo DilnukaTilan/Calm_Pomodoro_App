@@ -448,9 +448,9 @@ Within the ring:
 2. Large countdown
 3. Decorative leaf mark below the digits
 
-Show completed focus-session counts in Statistics. The timer ring does not display or announce the daily count.
+Above the ring, show today's completed focus-session count as `N sessions today` (`1 session today` for a single completion). Use `caption` and `textSecondary`, with a screen-reader label identifying completed focus sessions. Keep the count visible even when the goal badge is hidden. Counts continue to appear in Statistics as well.
 
-When `showGoalBadge` is on and today's completed focus count reaches `dailyGoal`, show a small rounded `Today’s Goal` badge with the supplied green-circle/black-check image before the text above the ring. Use `assets/images/goal-checkmark.png` without tinting it, with `accentSoft` behind the badge and `accentStrong` text. Keep it secondary to the countdown. Hide it when the setting is off or the local-day count resets.
+When `showGoalBadge` is on and today's completed focus count reaches `dailyGoal`, show a small rounded `Today’s Goal` badge beside the count, separated by a thin vertical `divider`. Use the supplied green-circle/black-check image before the badge text: `assets/images/goal-checkmark.png` without tinting it, with `accentSoft` behind the badge and `accentStrong` text. Center the row above the ring with an 8 dp gap on each side of the divider and 12 dp below the row. Reserve a minimum row height of 40 dp so the ring stays in place when the badge appears. Allow text to wrap at larger accessibility sizes. Keep both elements secondary to the countdown. Hide the badge and divider when the setting is off or the local-day count resets.
 
 Internal placement:
 
