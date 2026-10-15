@@ -53,7 +53,7 @@ Required:
 - Local settings persistence
 - Local daily completed-focus count
 - Local completed-focus history and a calm Statistics screen
-- Optional daily-goal badge and a visible daily count during focus
+- Optional daily-goal badge and daily counts in Statistics
 - Explicit round-count reset from Settings
 - End-of-session notification behavior
 - Separate background notification sound, foreground alarm, vibration, and silent preferences
@@ -95,12 +95,10 @@ The default screen should closely match the reference:
 - Small uppercase phase label above the time.
 - Large `MM:SS` timer value.
 - Small botanical/leaf icon inside the timer ring.
-- During focus, a small `N TODAY` count under the phase label.
 - If enabled and the daily goal is met, a quiet `Today’s Goal` badge with the supplied green-circle/black-check asset above the ring.
 - Large green primary action button.
 - Small circular reset button beside the primary action.
 - Status card showing the current round and next phase.
-- Soft, nature-inspired decorative footer near the bottom.
 
 Default values:
 
@@ -177,8 +175,7 @@ Current feature structure (omitting starter assets and helpers):
 │   │   ├── RoundStatusCard.tsx
 │   │   ├── SettingsSection.tsx
 │   │   ├── SettingsRow.tsx
-│   │   ├── StepperControl.tsx
-│   │   └── NatureFooter.tsx
+│   │   └── StepperControl.tsx
 │   ├── features/
 │   │   ├── statistics/
 │   │   │   └── statistics.ts
@@ -622,7 +619,6 @@ Owns presentation only:
 
 - progress arc
 - phase label
-- today's completed-focus count during focus
 - formatted timer
 - decorative leaf
 
@@ -667,17 +663,6 @@ Supports:
 - 44x44 minimum interactive hit areas even if visual buttons look smaller
 - Accessibility labels such as `Decrease focus duration`
 
-### `NatureFooter`
-
-A decorative visual only.
-
-- Must not intercept touches.
-- Must not reduce readability.
-- Keep opacity/subtlety close to the reference.
-- Prefer original vector/illustration artwork created for the app rather than cropping the reference screenshot.
-
-The current artwork is a compact SVG with layered hills, a pale sun, and small bird marks. It may crop or shrink on short phones, while the timer controls remain accessible.
-
 ---
 
 ## 18. Responsive Layout Rules
@@ -690,7 +675,7 @@ Timer screen:
 - Compute timer-ring diameter responsively rather than hard-coding for one iPhone size.
 - Keep the full ring visible above the primary button.
 - If vertical space is constrained, reduce decorative gaps before shrinking interactive controls.
-- The nature footer can crop vertically on short devices.
+- End with the round status card and standard bottom padding, without a nature footer.
 
 Settings screen:
 
@@ -860,7 +845,6 @@ Timer:
 - Timer text
 - Primary and reset buttons
 - Round card
-- Nature footer
 
 Settings:
 
@@ -963,7 +947,7 @@ Exit criteria:
 
 Exit criteria:
 
-- Statistics and today's timer count agree after completion, clearing, midnight, and restart.
+- Statistics and the timer's daily-goal progress agree after completion, clearing, midnight, and restart.
 - A replayed completion cannot create a second session.
 - Legacy counts survive migration without fabricated focus time.
 - The screen is readable and scrollable on small phones and follows `design/DESIGN.md`.
@@ -982,7 +966,7 @@ The Timer screen is complete when all of the following are true:
 - Reset works.
 - Round card correctly reports current round.
 - `Next` correctly predicts the next phase and duration.
-- The focus phase displays today's completed count; the optional goal badge appears only after today's count reaches the configured goal.
+- The timer ring shows the phase and countdown without a session count; the optional goal badge appears only after today's count reaches the configured goal.
 - Settings can reset the round to 1 with confirmation without resetting the active timer or daily total.
 - Stats icon immediately left of Settings opens Statistics; returning preserves the running timer.
 - Navigating to Settings and back does not incorrectly reset a running timer.
@@ -1068,7 +1052,7 @@ v1 is done when a user can:
 - Background the app and return without losing accurate remaining time.
 - Receive a completion signal when permissions allow.
 - Continue into short/long breaks according to configured rounds.
-- See today's completed focus count and, when enabled, the goal badge after meeting the daily target.
+- See today's completed focus count in Statistics and, when enabled, the goal badge above the timer after meeting the daily target.
 - Review today's, seven-day, and all-time completed focus statistics stored locally in SQLite.
 - Clear statistics with confirmation without resetting the timer or settings.
 - Reset the round count independently of the current timer and completed-focus count.

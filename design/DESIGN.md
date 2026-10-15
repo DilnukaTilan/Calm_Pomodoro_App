@@ -32,11 +32,11 @@ The reference establishes the product's intended character:
 - restrained shadows
 - small uppercase section labels
 - rounded iOS-like controls
-- quiet nature imagery near the bottom of the timer screen
+- small botanical accents in the header and timer ring
 
 Do not render the screenshot itself inside the app. It is a design reference only.
 
-The implemented UI extends the mockup with a focus-session count, an optional daily-goal badge, a round-count reset row, a foreground Alarm switch, a Show goal badge switch, and a Statistics route reached through the Timer header. Apply the same quiet hierarchy and grouped-card styling to these additions. The code in `src/theme/tokens.ts` is the current token implementation; update this document and that file together when changing the visual system.
+The implemented UI extends the mockup with an optional daily-goal badge, a round-count reset row, a foreground Alarm switch, a Show goal badge switch, and a Statistics route reached through the Timer header. Apply the same quiet hierarchy and grouped-card styling to these additions. The code in `src/theme/tokens.ts` is the current token implementation; update this document and that file together when changing the visual system.
 
 ---
 
@@ -56,7 +56,7 @@ Use spacing, grouped cards, subtle borders, and gentle tonal changes instead of 
 
 ### Nature as an accent
 
-Botanical green and the landscape footer communicate calm. Nature elements should remain subtle and must never compete with the timer.
+Botanical green and the small leaf marks communicate calm. Nature elements should remain subtle and must never compete with the timer.
 
 ### Familiar controls
 
@@ -445,9 +445,10 @@ Treat this as guidance; exact values should be verified on device.
 Within the ring:
 
 1. Small uppercase phase label
-2. During Focus, a small green `N TODAY` completed-session count below the phase label
-3. Large countdown
-4. Decorative leaf mark below the digits
+2. Large countdown
+3. Decorative leaf mark below the digits
+
+Show completed focus-session counts in Statistics. The timer ring does not display or announce the daily count.
 
 When `showGoalBadge` is on and today's completed focus count reaches `dailyGoal`, show a small rounded `Today’s Goal` badge with the supplied green-circle/black-check image before the text above the ring. Use `assets/images/goal-checkmark.png` without tinting it, with `accentSoft` behind the badge and `accentStrong` text. Keep it secondary to the countdown. Hide it when the setting is off or the local-day count resets.
 
@@ -459,7 +460,7 @@ Suggested placement:
 
 Do not make the internal leaf interactive.
 
-For ring diameters below 265 dp, use `compactDisplayTimer`, the section-label letter spacing, and 8 dp gaps above the countdown and leaf. Keep the content inset from the ring stroke. At enlarged system text sizes, move the phase label and daily count above the ring and omit the decorative inner leaf so the countdown has room to scale. These labels can wrap and the screen can scroll.
+For ring diameters below 265 dp, use `compactDisplayTimer`, the section-label letter spacing, and 8 dp gaps above the countdown and leaf. Keep the content inset from the ring stroke. At enlarged system text sizes, move the phase label above the ring and omit the decorative inner leaf so the countdown has room to scale. The label can wrap and the screen can scroll.
 
 The timer ring also selects the session type. A left swipe cycles Focus Session → Short Break → Long Break → Focus Session; a right swipe reverses the order. Accept a deliberate horizontal swipe starting inside the circle, and leave vertical gestures available for scrolling. Inside the ring, below the leaf, show a quiet swipe indicator: three 4 dp dots in session order, centered in a 14 dp-high row. The selected session uses a 12 dp-wide pill in `accentStrong`; inactive dots use `ringTrack`. Separate the indicator from the leaf by 8 dp, and omit the leaf at enlarged text sizes while retaining the indicator. Hide these decorative shapes from accessibility. Screen readers can use the ring's next/previous adjustable actions; web keyboards use Left/Right arrows.
 
@@ -527,21 +528,9 @@ Suggested metrics:
 - Labels: caption/micro, `textSecondary`
 - Values: body/bodyMedium, `textPrimary`
 
-### Nature footer
+### Bottom spacing
 
-The reference shows layered misty hills/trees and a pale sun. The current original SVG uses muted layered hills, a pale sun, and three small bird marks.
-
-Preferred implementation:
-
-- Create original simplified vector artwork using `react-native-svg`, or use a purpose-made local PNG/WebP asset.
-- Use muted sage/blue-green layers with low saturation.
-- Keep the footer behind content and non-interactive.
-- Fade into the background near its upper edge.
-- Crop gracefully across different phone heights.
-- On short phones, reduce footer height and let the timer content scroll before compromising the action buttons.
-- Hide the footer at viewport widths of 600 dp or more so the centered timer column stays uncluttered on tablets and other wide layouts.
-
-Do not crop this artwork directly out of the mockup image.
+End the Timer screen with the round status card and standard bottom content padding. Keep the warm canvas clear below the card, with no nature footer or reserved artwork space. The landscape in the reference image is no longer part of the app layout.
 
 ---
 
@@ -814,9 +803,8 @@ For larger phones/tablets:
 If height is constrained:
 
 1. Reduce large vertical spacers.
-2. Crop or reduce decorative footer height.
-3. Slightly reduce ring diameter.
-4. Keep action controls accessible.
+2. Slightly reduce ring diameter.
+3. Keep action controls accessible.
 
 Never hide Start/Pause because of decorative artwork.
 
@@ -963,7 +951,6 @@ Preferred:
 - `Resume`
 - `Round 1 of 4`
 - `Next`
-- `0 TODAY` (focus phase only)
 - `Today’s Goal` with a checkmark (only after reaching the goal, when enabled)
 - `Reset round count` / `Reset round`
 - `Alarm`
@@ -1001,8 +988,8 @@ Before accepting a UI implementation, compare it against the reference and verif
 - Settings section labels are small uppercase captions.
 - Row separators are subtle.
 - Switches and steppers are compact but accessible.
-- Nature artwork remains understated.
-- The daily count and optional goal badge stay secondary to the timer.
+- Botanical leaf marks remain understated, and the canvas below the status card is clear.
+- The optional goal badge stays secondary to the timer.
 - Extra Settings rows and the confirmation/choice dialogs use the same card, spacing, and text tokens.
 - Statistics cards and bars use the same quiet palette and remain readable at 320 dp and with larger text.
 - Test the Android system sound picker and the in-app fallback labels on their respective platforms.

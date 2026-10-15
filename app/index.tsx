@@ -4,7 +4,6 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BotanicalLeaf } from '@/components/BotanicalLeaf';
-import { NatureFooter } from '@/components/NatureFooter';
 import { PrimaryTimerButton } from '@/components/PrimaryTimerButton';
 import { RoundStatusCard } from '@/components/RoundStatusCard';
 import { TimerRing } from '@/components/TimerRing';
@@ -46,27 +45,19 @@ export default function TimerScreen() {
   const insets = useSafeAreaInsets();
   const availableHeight = height - insets.top - insets.bottom;
   const compact = availableHeight < 690;
-  const veryShort = availableHeight < 590;
   const compactWidth = width <= 350;
   const horizontalPadding = compactWidth ? metrics.compactScreenPadding : metrics.screenPadding;
   const widthDiameter = Math.max(metrics.timerRingMinDiameter, Math.min(metrics.timerRingMaxDiameter, width - 80));
   const ringDiameter = Math.min(widthDiameter, Math.max(230, availableHeight - 390));
-  const footerHeight = veryShort ? 56 : compact ? 90 : 140;
-  const showNatureFooter = width < metrics.tabletWidthBreakpoint;
   const ringSlotExtraHeight = showGoalBadge
     ? spacing.xl + spacing.base + spacing.md
     : compact ? spacing.base : spacing.xxl;
 
   return (
     <ScreenContainer style={{ paddingHorizontal: horizontalPadding }}>
-      {showNatureFooter ? (
-        <View style={[styles.footer, { left: -horizontalPadding, right: -horizontalPadding }]}>
-          <NatureFooter height={footerHeight} />
-        </View>
-      ) : null}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: showNatureFooter ? Math.max(spacing.xxxl, footerHeight - spacing.sm) : spacing.xxxl }]}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
@@ -111,7 +102,6 @@ export default function TimerScreen() {
               diameter={ringDiameter}
               phase={state.phase}
               phaseLabel={phaseLabel.toUpperCase()}
-              completedFocusSessionsToday={state.phase === 'focus' ? completedFocusSessionsToday : undefined}
               time={time}
               progress={progress}
               showStartMarker={state.status === 'running' || state.status === 'paused'}
@@ -154,8 +144,7 @@ export default function TimerScreen() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingTop: spacing.md },
-  footer: { position: 'absolute', bottom: 0, pointerEvents: 'none' },
+  scrollContent: { flexGrow: 1, paddingTop: spacing.md, paddingBottom: spacing.xxxl },
   header: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'flex-start', flex: 1, minWidth: 0 },
   headerLeaf: { marginTop: spacing.xs, marginRight: spacing.sm },

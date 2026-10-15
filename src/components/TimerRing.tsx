@@ -13,7 +13,6 @@ type TimerRingProps = {
   diameter: number;
   phase: TimerPhase;
   phaseLabel: string;
-  completedFocusSessionsToday?: number;
   time: string;
   progress: number;
   showStartMarker: boolean;
@@ -26,7 +25,6 @@ export function TimerRing({
   diameter,
   phase,
   phaseLabel,
-  completedFocusSessionsToday,
   time,
   progress,
   showStartMarker,
@@ -56,14 +54,6 @@ export function TimerRing({
       >
         {phaseLabel}
       </Text>
-      {completedFocusSessionsToday !== undefined ? (
-        <Text
-          accessibilityLabel={`${completedFocusSessionsToday} focus sessions completed today`}
-          style={[styles.sessionCount, { color: colors.accentStrong }]}
-        >
-          {completedFocusSessionsToday} TODAY
-        </Text>
-      ) : null}
     </View>
   );
 
@@ -73,8 +63,7 @@ export function TimerRing({
       <TimerPhaseSwipeArea
         diameter={diameter}
         phaseLabel={phaseLabel}
-        accessibilityLabel={`${timeAccessibilityLabel}${completedFocusSessionsToday !== undefined
-          ? `, ${completedFocusSessionsToday} focus sessions completed today` : ''}`}
+        accessibilityLabel={timeAccessibilityLabel}
         disabled={selectionDisabled}
         onSwipe={onPhaseSwipe}
       >
@@ -158,7 +147,6 @@ const styles = StyleSheet.create({
   phaseGroup: {
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.xs,
   },
   phase: {
     ...typography.timerPhase,
@@ -166,12 +154,6 @@ const styles = StyleSheet.create({
   },
   compactPhase: typography.sectionLabel,
   phaseOutside: { alignSelf: 'stretch', marginBottom: spacing.base },
-  sessionCount: {
-    ...typography.micro,
-    fontWeight: "500",
-    letterSpacing: 1.4,
-    textAlign: "center",
-  },
   time: {
     ...typography.displayTimer,
     fontVariant: ["tabular-nums"],

@@ -131,7 +131,6 @@ export const metrics = {
   timerSwipeActiveDotWidth: 12,
   contentMaxWidth: 430,
   settingsMaxWidth: 520,
-  tabletWidthBreakpoint: 600,
   statisticsBarTouchWidth: 44,
   statisticsBarColumnHeight: 156,
   statisticsChartHeight: 104,
