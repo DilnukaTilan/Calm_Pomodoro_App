@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useCallback } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +12,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { useSettings } from '@/features/settings/SettingsProvider';
 import { selectNextPhase, selectShowGoalBadge } from '@/features/timer/timer.selectors';
+import { getAdjacentPhase, type PhaseSwipeDirection } from '@/features/timer/timer.phaseSelection';
 import { useTimer } from '@/features/timer/TimerProvider';
 import type { TimerPhase } from '@/features/timer/timer.types';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
@@ -26,7 +28,10 @@ const phaseLabels: Record<TimerPhase, string> = {
 export default function TimerScreen() {
   const { colors } = useAppTheme();
   const { settings } = useSettings();
-  const { state, completedFocusSessionsToday, start, pause, resume, reset } = useTimer();
+  const { state, completedFocusSessionsToday, start, pause, resume, reset, selectPhase } = useTimer();
+  const handlePhaseSwipe = useCallback((direction: PhaseSwipeDirection) => {
+    selectPhase(getAdjacentPhase(state.phase, direction));
+  }, [state.phase, selectPhase]);
   const showGoalBadge = selectShowGoalBadge(completedFocusSessionsToday, settings);
   const remainingSeconds = state.remainingSeconds;
   const time = formatDuration(remainingSeconds);
@@ -104,12 +109,15 @@ export default function TimerScreen() {
           <View style={!compact && !showGoalBadge && styles.lowerRing}>
             <TimerRing
               diameter={ringDiameter}
+              phase={state.phase}
               phaseLabel={phaseLabel.toUpperCase()}
               completedFocusSessionsToday={state.phase === 'focus' ? completedFocusSessionsToday : undefined}
               time={time}
               progress={progress}
               showStartMarker={state.status === 'running' || state.status === 'paused'}
               timeAccessibilityLabel={`${Math.floor(remainingSeconds / 60)} minutes ${remainingSeconds % 60} seconds remaining in ${phaseLabel.toLowerCase()}`}
+              selectionDisabled={state.status === 'completed'}
+              onPhaseSwipe={handlePhaseSwipe}
             />
           </View>
         </View>

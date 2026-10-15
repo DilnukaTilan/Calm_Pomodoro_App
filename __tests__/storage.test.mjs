@@ -64,6 +64,30 @@ test('malformed saved settings fall back safely', async () => {
   db.close();
 });
 
+test('manual phase selection persists without adding to or removing completed focus history', async () => {
+  const db = memoryDatabase();
+  await initializeDatabase(db, { settings: null, daily: null, runtime: null });
+  const nowMs = new Date(2026, 9, 15, 12).getTime();
+  const initial = createInitialTimerState(DEFAULT_SETTINGS);
+  const finished = { ...initial, status: 'completed', remainingMs: 0, remainingSeconds: 0,
+    sessionId: 'finished-focus', completedAtMs: nowMs - 1000 };
+  const next = timerReducer(finished, { type: 'COMPLETE', nowMs, settings: DEFAULT_SETTINGS });
+  await commitTimerCompletion(finished, next, db);
+  const running = timerReducer({ ...initial, currentRound: 3 }, {
+    type: 'START', nowMs, sessionId: 'unfinished-focus',
+  });
+  const selected = timerReducer(running, {
+    type: 'SELECT_PHASE', phase: 'longBreak', nowMs: nowMs + 1000, settings: DEFAULT_SETTINGS,
+  });
+  await saveTimerRuntime(selected, db, nowMs + 1000);
+  assert.deepEqual(await loadTimerRuntime(DEFAULT_SETTINGS, nowMs + 2000, db), selected);
+  const stats = await loadFocusStatistics(new Date(nowMs), db);
+  assert.equal(stats.today.sessions, 1);
+  assert.equal(stats.today.focusSeconds, 1500);
+  assert.equal(stats.allTimeSessions, 1);
+  db.close();
+});
+
 test('a pending focus completion upgrades its migrated count without counting twice', async () => {
   const db = memoryDatabase();
   const startAt = new Date(2026, 9, 11, 10).getTime();

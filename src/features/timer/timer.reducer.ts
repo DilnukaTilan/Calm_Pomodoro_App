@@ -78,6 +78,15 @@ export function timerReducer(state: TimerState, action: TimerAction): TimerState
       };
     }
 
+    case 'SELECT_PHASE':
+      // Let an actual expiry commit once before accepting another selection.
+      if (state.status === 'completed') return state;
+      if (state.status === 'running' && state.endAtMs !== null && action.nowMs >= state.endAtMs) {
+        return timerReducer(state, { type: 'TICK', nowMs: action.nowMs });
+      }
+      if (action.phase === state.phase) return state;
+      return timerReducer({ ...state, phase: action.phase }, { type: 'RESET', settings: action.settings });
+
     case 'RESET': {
       const durationSeconds = getPhaseDurationSeconds(state.phase, action.settings);
       return {

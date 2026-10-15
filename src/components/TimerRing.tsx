@@ -2,27 +2,37 @@ import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 
 import { BotanicalLeaf } from "@/components/BotanicalLeaf";
+import { TimerPhaseSwipeArea } from "@/components/TimerPhaseSwipeArea";
+import { TimerSwipeIndicator } from "@/components/TimerSwipeIndicator";
+import type { PhaseSwipeDirection } from "@/features/timer/timer.phaseSelection";
+import type { TimerPhase } from "@/features/timer/timer.types";
 import { borders, metrics, spacing, typography } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
 
 type TimerRingProps = {
   diameter: number;
+  phase: TimerPhase;
   phaseLabel: string;
   completedFocusSessionsToday?: number;
   time: string;
   progress: number;
   showStartMarker: boolean;
   timeAccessibilityLabel: string;
+  selectionDisabled: boolean;
+  onPhaseSwipe: (direction: PhaseSwipeDirection) => void;
 };
 
 export function TimerRing({
   diameter,
+  phase,
   phaseLabel,
   completedFocusSessionsToday,
   time,
   progress,
   showStartMarker,
   timeAccessibilityLabel,
+  selectionDisabled,
+  onPhaseSwipe,
 }: TimerRingProps) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
@@ -60,7 +70,14 @@ export function TimerRing({
   return (
     <View style={[styles.container, { width: diameter }]}>
       {largeText ? phaseGroup : null}
-      <View style={[styles.container, { width: diameter, height: diameter }]}>
+      <TimerPhaseSwipeArea
+        diameter={diameter}
+        phaseLabel={phaseLabel}
+        accessibilityLabel={`${timeAccessibilityLabel}${completedFocusSessionsToday !== undefined
+          ? `, ${completedFocusSessionsToday} focus sessions completed today` : ''}`}
+        disabled={selectionDisabled}
+        onSwipe={onPhaseSwipe}
+      >
         <Svg width={diameter} height={diameter} style={styles.ring}>
           <Circle
             cx={diameter / 2}
@@ -127,8 +144,9 @@ export function TimerRing({
               <BotanicalLeaf size={metrics.timerLeafSize} />
             </View>
           ) : null}
+          <TimerSwipeIndicator phase={phase} />
         </View>
-      </View>
+      </TimerPhaseSwipeArea>
     </View>
   );
 }

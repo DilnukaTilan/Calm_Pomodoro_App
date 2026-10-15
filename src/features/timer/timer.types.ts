@@ -25,6 +25,7 @@ export type TimerAction =
   | { type: 'TICK'; nowMs: number }
   | { type: 'COMPLETE'; nowMs: number; settings: PomodoroSettings }
   | { type: 'RESET'; settings: PomodoroSettings }
+  | { type: 'SELECT_PHASE'; phase: TimerPhase; nowMs: number; settings: PomodoroSettings }
   | { type: 'RESET_ROUND' }
   | { type: 'DAY_CHANGED' }
   | { type: 'RESTORE'; state: TimerState }

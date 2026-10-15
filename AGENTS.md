@@ -91,6 +91,7 @@ The default screen should closely match the reference:
 - Top-left app identity using a small leaf icon, `Pomodoro`, and a short calming subtitle.
 - Top-right Stats and Settings icons, with Stats immediately left of Settings. Both have 44x44 touch targets.
 - Large centered circular countdown visualization.
+- Horizontal swipes starting within the ring manually select Focus Session, Short Break, or Long Break, wrapping in that order on left swipes and reversing on right swipes. Selection stops an unfinished countdown and loads the chosen phase idle at its full configured duration, preserving rounds and completed history. Vertical gestures continue to scroll. Expose equivalent screen-reader actions and web arrow keys.
 - Small uppercase phase label above the time.
 - Large `MM:SS` timer value.
 - Small botanical/leaf icon inside the timer ring.

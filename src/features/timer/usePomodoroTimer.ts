@@ -10,7 +10,7 @@ import { clearFocusStatistics, commitTimerCompletion, loadDailyFocusCount, loadT
 import type { PomodoroSettings } from '../settings/settings.types';
 import { createInitialTimerState, timerReducer } from './timer.reducer';
 import { applyNativeTimerSnapshot } from './timer.notification';
-import type { TimerState } from './timer.types';
+import type { TimerPhase, TimerState } from './timer.types';
 
 export interface PomodoroTimerRuntime {
   state: TimerState;
@@ -21,6 +21,7 @@ export interface PomodoroTimerRuntime {
   pause: () => void;
   resume: () => void;
   reset: () => void;
+  selectPhase: (phase: TimerPhase) => void;
   resetRound: () => void;
   clearStatistics: () => Promise<void>;
 }
@@ -245,6 +246,18 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     refreshDailyProgress();
     dispatch({ type: 'RESET', settings });
   }, [settings, refreshDailyProgress]);
+  const selectPhase = useCallback((phase: TimerPhase) => {
+    refreshDailyProgress();
+    const nowMs = Date.now();
+    const current = stateRef.current;
+    if (current.status === 'running' && current.endAtMs !== null
+      && current.endAtMs <= nowMs && current.endAtMs >= foregroundSinceMs.current
+      && AppState.currentState === 'active') {
+      foregroundCompletionId.current = current.sessionId;
+    }
+    dispatch({ type: 'SELECT_PHASE', phase, settings, nowMs });
+    // Phase/status/session changes flow through the existing notification and persistence effects.
+  }, [settings, refreshDailyProgress]);
   const resetRound = useCallback(() => {
     dispatch({ type: 'RESET_ROUND' });
   }, []);
@@ -259,5 +272,5 @@ export function usePomodoroTimer(settings: PomodoroSettings): PomodoroTimerRunti
     await clearWork;
   }, []);
 
-  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset, resetRound, clearStatistics };
+  return { state, completedFocusSessionsToday, isLoaded, isForeground, start, pause, resume, reset, selectPhase, resetRound, clearStatistics };
 }

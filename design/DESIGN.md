@@ -461,6 +461,10 @@ Do not make the internal leaf interactive.
 
 For ring diameters below 265 dp, use `compactDisplayTimer`, the section-label letter spacing, and 8 dp gaps above the countdown and leaf. Keep the content inset from the ring stroke. At enlarged system text sizes, move the phase label and daily count above the ring and omit the decorative inner leaf so the countdown has room to scale. These labels can wrap and the screen can scroll.
 
+The timer ring also selects the session type. A left swipe cycles Focus Session → Short Break → Long Break → Focus Session; a right swipe reverses the order. Accept a deliberate horizontal swipe starting inside the circle, and leave vertical gestures available for scrolling. Inside the ring, below the leaf, show a quiet swipe indicator: three 4 dp dots in session order, centered in a 14 dp-high row. The selected session uses a 12 dp-wide pill in `accentStrong`; inactive dots use `ringTrack`. Separate the indicator from the leaf by 8 dp, and omit the leaf at enlarged text sizes while retaining the indicator. Hide these decorative shapes from accessibility. Screen readers can use the ring's next/previous adjustable actions; web keyboards use Left/Right arrows.
+
+Manual selection stops an unfinished countdown, cancels its completion notification, and loads the selected phase's full configured duration in the idle state. It preserves the round and completed-focus history, and does not auto-start the selected phase. A phase that has already expired finishes its normal completion handling before another manual selection is accepted. Starting a selected phase creates a fresh session ID.
+
 ### Ring styling
 
 - Track: `ringTrack`
