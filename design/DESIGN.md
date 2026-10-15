@@ -460,9 +460,9 @@ Suggested placement:
 
 Do not make the internal leaf interactive.
 
-For ring diameters below 265 dp, use `compactDisplayTimer`, the section-label letter spacing, and 8 dp gaps above the countdown and leaf. Keep the content inset from the ring stroke. At enlarged system text sizes, move the phase label above the ring and omit the decorative inner leaf so the countdown has room to scale. The label can wrap and the screen can scroll.
+Keep the phase label, countdown, and leaf inside the ring at all system text sizes. Below a 265 dp ring diameter, use 55 dp timer digits with the standard 70 dp line height. Use 20 dp above the countdown and 30 dp above the leaf, with the same phase-label letter spacing at every ring size.
 
-The timer ring also selects the session type. A left swipe cycles Focus Session → Short Break → Long Break → Focus Session; a right swipe reverses the order. Accept a deliberate horizontal swipe starting inside the circle, and leave vertical gestures available for scrolling. Inside the ring, below the leaf, show a quiet swipe indicator: three 4 dp dots in session order, centered in a 14 dp-high row. The selected session uses a 12 dp-wide pill in `accentStrong`; inactive dots use `ringTrack`. Separate the indicator from the leaf by 8 dp, and omit the leaf at enlarged text sizes while retaining the indicator. Hide these decorative shapes from accessibility. Screen readers can use the ring's next/previous adjustable actions; web keyboards use Left/Right arrows.
+The timer ring also selects the session type. A left swipe cycles Focus Session → Short Break → Long Break → Focus Session; a right swipe reverses the order. Accept a deliberate horizontal swipe starting inside the circle, and leave vertical gestures available for scrolling. Inside the ring, below the leaf, show a quiet swipe indicator: three 4 dp dots in session order, centered in a 14 dp-high row. The selected session uses a 12 dp-wide pill in `accentStrong`; inactive dots use `ringTrack`. Separate the indicator from the leaf by 8 dp. Hide these decorative shapes from accessibility. Screen readers can use the ring's next/previous adjustable actions; web keyboards use Left/Right arrows.
 
 Manual selection stops an unfinished countdown, cancels its completion notification, and loads the selected phase's full configured duration in the idle state. It preserves the round and completed-focus history, and does not auto-start the selected phase. A phase that has already expired finishes its normal completion handling before another manual selection is accepted. Starting a selected phase creates a fresh session ID.
 
@@ -491,8 +491,6 @@ Primary button:
 - Fill: `accentStrong`
 - Text and play/pause icon: `primaryActionText` (white in Light, dark in Dark)
 - Internal gap: 12
-
-The primary button takes the remaining width beside the fixed-size Reset control. Its label can wrap and the button can grow vertically. At enlarged system text sizes, stack the primary icon above its label with a 4 dp gap and 16 dp horizontal padding to preserve readable text on narrow phones.
 
 Reset button:
 

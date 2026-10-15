@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { metrics, radii, spacing, typography } from '@/theme/tokens';
@@ -28,7 +28,6 @@ export function PrimaryTimerButton({
   disabled = false,
 }: PrimaryTimerButtonProps) {
   const { colors, shadows } = useAppTheme();
-  const { fontScale } = useWindowDimensions();
 
   return (
     <Pressable
@@ -39,7 +38,6 @@ export function PrimaryTimerButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        fontScale > 1 && styles.largeTextButton,
         shadows.soft,
         { backgroundColor: colors.accentStrong },
         pressed && styles.pressed,
@@ -56,17 +54,15 @@ const styles = StyleSheet.create({
   button: {
     minHeight: metrics.primaryButtonHeight,
     minWidth: metrics.controlMinHeight,
-    flex: 1,
+    flexGrow: 1,
     borderRadius: radii.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.md,
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
   },
-  largeTextButton: { flexDirection: 'column', gap: spacing.xs, paddingHorizontal: spacing.base },
-  label: { ...typography.button, flexShrink: 1, textAlign: 'center' },
+  label: typography.button,
   pressed: { opacity: 0.9 },
   disabled: { opacity: 0.5 },
 });
