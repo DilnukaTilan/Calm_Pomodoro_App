@@ -82,6 +82,8 @@ export const radii = {
 
 export const typography = {
   displayTimer: { fontSize: 64, lineHeight: 70, fontWeight: '400', letterSpacing: -2 },
+  compactDisplayTimer: { fontSize: 55, lineHeight: 60, fontWeight: '400', letterSpacing: -2 },
+  timerPhase: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 2.4 },
   statisticsDisplay: { fontSize: 44, lineHeight: 52, fontWeight: '500' },
   screenTitle: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
   appTitle: { fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.4 },
@@ -122,6 +124,8 @@ export const metrics = {
   timerRingMarkerBorderWidth: 3,
   timerRingMinDiameter: 250,
   timerRingMaxDiameter: 330,
+  timerRingCompactBreakpoint: 265,
+  timerLeafSize: 27,
   contentMaxWidth: 430,
   settingsMaxWidth: 520,
   tabletWidthBreakpoint: 600,

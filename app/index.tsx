@@ -179,6 +179,7 @@ const styles = StyleSheet.create({
   lowerRing: { transform: [{ translateY: spacing.base }] },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.base },
   resetButton: {
+    flexShrink: 0,
     width: metrics.resetButtonSize,
     height: metrics.resetButtonSize,
     borderRadius: radii.pill,

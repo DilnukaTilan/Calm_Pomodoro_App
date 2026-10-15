@@ -459,6 +459,8 @@ Suggested placement:
 
 Do not make the internal leaf interactive.
 
+For ring diameters below 265 dp, use `compactDisplayTimer`, the section-label letter spacing, and 8 dp gaps above the countdown and leaf. Keep the content inset from the ring stroke. At enlarged system text sizes, move the phase label and daily count above the ring and omit the decorative inner leaf so the countdown has room to scale. These labels can wrap and the screen can scroll.
+
 ### Ring styling
 
 - Track: `ringTrack`
@@ -484,6 +486,8 @@ Primary button:
 - Fill: `accentStrong`
 - Text and play/pause icon: `primaryActionText` (white in Light, dark in Dark)
 - Internal gap: 12
+
+The primary button takes the remaining width beside the fixed-size Reset control. Its label can wrap and the button can grow vertically. At enlarged system text sizes, stack the primary icon above its label with a 4 dp gap and 16 dp horizontal padding to preserve readable text on narrow phones.
 
 Reset button:
 
