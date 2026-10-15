@@ -86,7 +86,7 @@ export function TimerRing({
           </G>
         ) : null}
       </Svg>
-      <View style={styles.contents}>
+      <View style={[styles.contents, compact && styles.compactContents]}>
         <View style={[styles.phaseGroup, { maxWidth: diameter - metrics.timerRingStroke * 2 }]}>
           <Text style={[styles.phase, { color: colors.textSecondary }]}>
             {phaseLabel}
@@ -105,13 +105,13 @@ export function TimerRing({
           {time}
         </Text>
         <View
-          style={styles.leaf}
+          style={styles.decorationGroup}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
           <BotanicalLeaf size={metrics.timerLeafSize} />
+          <TimerSwipeIndicator phase={phase} />
         </View>
-        <TimerSwipeIndicator phase={phase} />
       </View>
     </TimerPhaseSwipeArea>
   );
@@ -119,10 +119,17 @@ export function TimerRing({
 
 const styles = StyleSheet.create({
   ring: { position: "absolute" },
-  contents: { alignItems: "center", justifyContent: "center" },
-  phaseGroup: {
+  contents: {
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
-    justifyContent: "center",
+    paddingHorizontal: metrics.timerRingStroke * 2,
+    gap: metrics.timerContentGap,
+  },
+  compactContents: { gap: spacing.base },
+  phaseGroup: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
   },
   phase: {
     ...typography.timerPhase,
@@ -132,8 +139,11 @@ const styles = StyleSheet.create({
     ...typography.displayTimer,
     fontVariant: ["tabular-nums"],
     textAlign: "center",
-    marginTop: spacing.lg,
+    width: "100%",
   },
   compactTime: { fontSize: metrics.timerRingCompactFontSize },
-  leaf: { marginTop: metrics.timerLeafGap },
+  decorationGroup: {
+    flex: 1,
+    alignItems: "center",
+  },
 });

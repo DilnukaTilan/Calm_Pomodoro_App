@@ -126,7 +126,7 @@ export const metrics = {
   timerRingCompactBreakpoint: 265,
   timerRingCompactFontSize: 55,
   timerLeafSize: 27,
-  timerLeafGap: 30,
+  timerContentGap: 20,
   timerSwipeIndicatorHeight: 14,
   timerSwipeDotSize: 4,
   timerSwipeActiveDotWidth: 12,

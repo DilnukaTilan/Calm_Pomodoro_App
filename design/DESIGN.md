@@ -452,15 +452,15 @@ Show completed focus-session counts in Statistics. The timer ring does not displ
 
 When `showGoalBadge` is on and today's completed focus count reaches `dailyGoal`, show a small rounded `Today’s Goal` badge with the supplied green-circle/black-check image before the text above the ring. Use `assets/images/goal-checkmark.png` without tinting it, with `accentSoft` behind the badge and `accentStrong` text. Keep it secondary to the countdown. Hide it when the setting is off or the local-day count resets.
 
-Suggested placement:
+Internal placement:
 
-- Phase label approximately 40–55 dp above the timer baseline center
-- Timer vertically centered
-- Leaf approximately 50–65 dp below the timer baseline center
+- Center the countdown's line box vertically within the ring.
+- Use the same 20 dp `timerContentGap` between the session label and countdown, and between the countdown and leaf.
+- Keep equally sized flexible regions above and below the countdown so the leaf and swipe indicator do not shift the time away from the center.
 
 Do not make the internal leaf interactive.
 
-Keep the phase label, countdown, and leaf inside the ring at all system text sizes. Below a 265 dp ring diameter, use 55 dp timer digits with the standard 70 dp line height. Use 20 dp above the countdown and 30 dp above the leaf, with the same phase-label letter spacing at every ring size.
+Keep the phase label, countdown, and leaf inside the ring at all system text sizes. Below a 265 dp ring diameter, use 55 dp timer digits with the standard 70 dp line height and reduce both internal gaps equally to 16 dp (`spacing.base`) so the swipe indicator stays clear of the ring. Keep the phase-label letter spacing at every ring size.
 
 The timer ring also selects the session type. A left swipe cycles Focus Session → Short Break → Long Break → Focus Session; a right swipe reverses the order. Accept a deliberate horizontal swipe starting inside the circle, and leave vertical gestures available for scrolling. Inside the ring, below the leaf, show a quiet swipe indicator: three 4 dp dots in session order, centered in a 14 dp-high row. The selected session uses a 12 dp-wide pill in `accentStrong`; inactive dots use `ringTrack`. Separate the indicator from the leaf by 8 dp. Hide these decorative shapes from accessibility. Screen readers can use the ring's next/previous adjustable actions; web keyboards use Left/Right arrows.
 
