@@ -151,6 +151,8 @@ Place `This Month` after the weekly summary and before All Time. Show the curren
 
 Use compact 36 dp visual day boxes (`metrics.statisticsContributionDaySize`) centered inside separate minimum 44 dp touch targets. Center the grid at its intrinsic width within the card and scale boxes/targets with accessibility text size.
 
+The monthly period summary and selected-day summary must match Last 7 Days precisely. Reuse `StatisticsDaySummary` and `StatisticsPeriodSummary` from `StatisticsSummary.tsx` in both sections. Show the selected day as a centered caption in `date · N sessions · focus time` order, using the same localized long-weekday/short-month date format and spacing as the weekly selection. Below it, use the same divider and three equal columns with values above `Sessions`, `Focus time`, and `Active days`. Monthly active days use `N of D`, where D is the full number of days in the current month. Keep monthly totals below the graph/legend and selected day, with no duplicate aggregate summary above the grid. All selected dates, including upcoming days, expose the date, session count, and recorded time.
+
 Load the month from the same SQLite session and legacy-count records as the weekly chart. Refresh it with the existing Statistics lifecycle after completion, foreground return, local-day/month changes, and history clearing. Handle variable month lengths and leap years using local calendar dates. Monthly session/active-day counts include migrated count-only data, but legacy records with no saved duration contribute no focus time or color intensity. Sum only captured completed-focus durations; do not estimate time from counts or the current focus-duration setting. Paused, reset, unfinished, and break sessions add no completed focus time. Keep weekly and all-time totals consistent with the same history.
 
 ---
@@ -189,6 +191,7 @@ Current feature structure (omitting starter assets and helpers):
 │   ├── features/
 │   │   ├── statistics/
 │   │   │   ├── MonthContributionGraph.tsx
+│   │   │   ├── StatisticsSummary.tsx
 │   │   │   └── statistics.ts
 │   │   ├── timer/
 │   │   │   ├── timer.types.ts
@@ -1026,6 +1029,7 @@ The Settings screen is complete when:
 - `This Month` appears below the weekly summary with a contribution box for every day of the current local-calendar month, including leap days and zero-count days.
 - Monthly intensity uses fixed recorded focus-time bands (0, under 1 hour, 1–under 2 hours, 2–under 3 hours, 3+ hours) with a compact Less/More swatch legend, neutral zero-time boxes, and muted upcoming days. The legend exposes the time bands to screen readers. Counts, other days' durations, and settings do not change these bands.
 - Selecting a monthly box reveals its date, recorded completed focus time, and session count; screen-reader labels expose the same information, and narrow layouts allow horizontal scrolling with 44 dp day targets.
+- Monthly and weekly day/period summaries use the same shared components, centered date/count/time caption, separator, column order, typography, colors, and spacing; monthly active days show `N of D` for the full month.
 - Monthly focus-time/session/active-day totals refresh after completion, local-day/month rollover, foreground return, and clearing. Migrated count-only history contributes sessions and active days without fabricated time or intensity.
 - Weekly totals, active days, and all-time totals match the SQLite rows.
 - Empty data displays a calm, useful message.

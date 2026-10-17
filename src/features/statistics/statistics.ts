@@ -56,6 +56,12 @@ export function formatFocusTime(seconds: number): string {
   return remainder === 0 ? `${hours} hr` : `${hours} hr ${remainder} min`;
 }
 
+export function formatStatisticsDate(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+    .format(new Date(year, month - 1, day));
+}
+
 export async function loadFocusStatistics(today = new Date(), db?: SQLiteDatabase): Promise<FocusStatistics> {
   const connection = db ?? await getDatabase();
   const keys = lastSevenLocalDateKeys(today);

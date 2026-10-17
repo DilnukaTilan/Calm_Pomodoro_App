@@ -5,6 +5,7 @@ import { borders, metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 import { contributionLevel, formatFocusTime, type DailyFocusStat } from './statistics';
+import { StatisticsDaySummary, StatisticsPeriodSummary } from './StatisticsSummary';
 
 type MonthContributionGraphProps = {
   days: DailyFocusStat[];
@@ -41,9 +42,6 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={[styles.month, { color: colors.textPrimary }]}>{monthLabel}</Text>
-      <Text style={[styles.summary, { color: colors.textSecondary }]}>
-        {formatFocusTime(totalFocusSeconds)} focus time · {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'} · {activeDays} active {activeDays === 1 ? 'day' : 'days'}
-      </Text>
       {totalFocusSeconds === 0 ? (
         <Text style={[styles.emptyMessage, { color: colors.textSecondary }]}>Completed focus time adds color to your month.</Text>
       ) : null}
@@ -93,19 +91,17 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
         {palette.map((color, index) => <View key={index} style={[styles.swatch, { backgroundColor: color }]} />)}
         <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>More</Text>
       </View>
-      <Text accessibilityLiveRegion="polite" style={[styles.detail, { color: colors.textSecondary }]}>
-        {dateFormatter.format(localDate(selected.dateKey))} · {selected.dateKey > todayDateKey
-          ? 'Upcoming day' : `${formatFocusTime(selected.focusSeconds)} focus time · ${selected.sessions} ${selected.sessions === 1 ? 'session' : 'sessions'}`}
-      </Text>
+      <StatisticsDaySummary day={selected} />
+      <StatisticsPeriodSummary sessions={totalSessions} focusSeconds={totalFocusSeconds}
+        activeDays={activeDays} dayCount={days.length} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { padding: spacing.base },
-  month: typography.bodyMedium,
-  summary: { ...typography.caption, marginTop: spacing.xs, marginBottom: spacing.base },
-  emptyMessage: { ...typography.caption, marginBottom: spacing.md },
+  month: { ...typography.bodyMedium, marginBottom: spacing.base },
+  emptyMessage: { ...typography.caption, marginBottom: spacing.sm },
   scrollContent: { flexGrow: 1, justifyContent: 'center' },
   calendar: { gap: spacing.xs },
   row: { flexDirection: 'row', gap: spacing.xs },
@@ -117,5 +113,4 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs, marginTop: spacing.md },
   legendLabel: typography.micro,
   swatch: { width: metrics.statisticsContributionSwatchSize, height: metrics.statisticsContributionSwatchSize, borderRadius: borders.control * 2 },
-  detail: { ...typography.caption, marginTop: spacing.md },
 });

@@ -6,30 +6,16 @@ import { SettingsRow } from '@/components/SettingsRow';
 import { SettingsSection } from '@/components/SettingsSection';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { MonthContributionGraph } from '@/features/statistics/MonthContributionGraph';
-import { formatFocusTime, loadFocusStatistics, type DailyFocusStat, type FocusStatistics } from '@/features/statistics/statistics';
+import { StatisticsDaySummary, StatisticsMetric, StatisticsPeriodSummary } from '@/features/statistics/StatisticsSummary';
+import { formatFocusTime, formatStatisticsDate, loadFocusStatistics, type DailyFocusStat, type FocusStatistics } from '@/features/statistics/statistics';
 import { useSettings } from '@/features/settings/SettingsProvider';
 import { useTimer } from '@/features/timer/TimerProvider';
-import { borders, metrics, radii, spacing, typography } from '@/theme/tokens';
+import { metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 
 function localDateFromKey(key: string): Date {
   const [year, month, day] = key.split('-').map(Number);
   return new Date(year, month - 1, day);
-}
-
-function dateLabel(key: string): string {
-  return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
-    .format(localDateFromKey(key));
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  const { colors } = useAppTheme();
-  return (
-    <View style={styles.metric} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={[styles.metricValue, { color: colors.textPrimary }]}>{value}</Text>
-      <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>{label}</Text>
-    </View>
-  );
 }
 
 export default function StatisticsScreen() {
@@ -145,7 +131,7 @@ export default function StatisticsScreen() {
                     const dayName = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(localDateFromKey(day.dateKey));
                     return (
                       <Pressable key={day.dateKey} accessibilityRole="button"
-                        accessibilityLabel={`${dateLabel(day.dateKey)}: ${day.sessions} completed focus sessions, ${formatFocusTime(day.focusSeconds)}`}
+                        accessibilityLabel={`${formatStatisticsDate(day.dateKey)}: ${day.sessions} completed focus sessions, ${formatFocusTime(day.focusSeconds)}`}
                         accessibilityState={{ selected: isSelected }} onPress={() => setSelectedDate(day.dateKey)}
                         style={[styles.barColumn, { width: Math.max(metrics.statisticsBarTouchWidth, Math.ceil(metrics.statisticsBarTouchWidth * fontScale)) }]}>
                         <Text style={[styles.barCount, { color: colors.textSecondary }]}>{day.sessions || ' '}</Text>
@@ -160,15 +146,9 @@ export default function StatisticsScreen() {
                     );
                   })}
                 </ScrollView>
-                {selected ? <Text style={[styles.selectedDay, { color: colors.textSecondary }]}>
-                  {dateLabel(selected.dateKey)} · {selected.sessions} sessions · {formatFocusTime(selected.focusSeconds)}
-                </Text> : null}
-                <View style={[styles.divider, { backgroundColor: colors.divider }]} />
-                <View style={styles.metricsRow}>
-                  <Metric label="Sessions" value={String(statistics.weekSessions)} />
-                  <Metric label="Focus time" value={formatFocusTime(statistics.weekFocusSeconds)} />
-                  <Metric label="Active days" value={`${statistics.activeDays} of 7`} />
-                </View>
+                {selected ? <StatisticsDaySummary day={selected} /> : null}
+                <StatisticsPeriodSummary sessions={statistics.weekSessions} focusSeconds={statistics.weekFocusSeconds}
+                  activeDays={statistics.activeDays} dayCount={7} />
               </View>
             </SettingsSection>
 
@@ -178,8 +158,8 @@ export default function StatisticsScreen() {
 
             <SettingsSection title="All Time">
               <View style={styles.metricsRow}>
-                <Metric label="Sessions" value={String(statistics.allTimeSessions)} />
-                <Metric label="Focus time" value={formatFocusTime(statistics.allTimeFocusSeconds)} />
+                <StatisticsMetric label="Sessions" value={String(statistics.allTimeSessions)} />
+                <StatisticsMetric label="Focus time" value={formatFocusTime(statistics.allTimeFocusSeconds)} />
               </View>
             </SettingsSection>
 
@@ -240,12 +220,7 @@ const styles = StyleSheet.create({
   barSlot: { height: metrics.statisticsChartHeight, width: '100%', alignItems: 'center', justifyContent: 'flex-end', paddingVertical: spacing.xs },
   bar: { width: '62%', maxWidth: metrics.statisticsBarMaxWidth, minWidth: metrics.statisticsBarMinWidth, borderRadius: radii.sm },
   dayLabel: typography.micro,
-  selectedDay: { ...typography.caption, textAlign: 'center', marginTop: spacing.md },
-  divider: { height: borders.hairline, marginTop: spacing.base, marginBottom: spacing.md },
   metricsRow: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: spacing.base },
-  metric: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.xs },
-  metricValue: typography.bodyMedium,
-  metricLabel: { ...typography.micro, textAlign: 'center', marginTop: spacing.xs },
   note: { ...typography.caption, marginTop: spacing.base, paddingHorizontal: spacing.sm },
   retry: { minHeight: metrics.controlMinHeight, justifyContent: 'center', alignSelf: 'flex-start' },
   modalRoot: { flex: 1, justifyContent: 'center', paddingHorizontal: metrics.screenPadding },
