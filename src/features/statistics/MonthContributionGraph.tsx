@@ -24,7 +24,6 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
   const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(firstDate);
   const dateFormatter = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
   const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-  const maxSessions = Math.max(0, ...days.map((day) => day.sessions));
   const totalSessions = days.reduce((sum, day) => sum + day.sessions, 0);
   const activeDays = days.filter((day) => day.sessions > 0).length;
   const selected = days.find((day) => day.dateKey === selectedDate)
@@ -60,7 +59,7 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
             <View key={index} style={styles.row}>
               {week.map((day, weekday) => {
                 if (!day) return <View key={`blank-${weekday}`} style={styles.cell} />;
-                const level = contributionLevel(day.sessions, maxSessions);
+                const level = contributionLevel(day.sessions);
                 const isToday = day.dateKey === todayDateKey;
                 const isSelected = day.dateKey === selected.dateKey;
                 const isFuture = day.dateKey > todayDateKey;
@@ -88,7 +87,7 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
           ))}
         </View>
       </ScrollView>
-      <View accessible accessibilityLabel="Color scale from no sessions to the most sessions in this month" style={styles.legend}>
+      <View accessible accessibilityLabel="Completed focus session color scale: 0, 1 to 2, 3 to 4, 5 to 7, and 8 or more" style={styles.legend}>
         <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>Less</Text>
         {palette.map((color, index) => <View key={index} style={[styles.swatch, { backgroundColor: color }]} />)}
         <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>More</Text>

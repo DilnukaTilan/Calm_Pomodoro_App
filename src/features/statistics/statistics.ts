@@ -39,12 +39,12 @@ export function currentMonthLocalDateKeys(today: Date): string[] {
   return Array.from({ length: dayCount }, (_, index) => getLocalDateKey(new Date(year, month, index + 1)));
 }
 
-/** Scale nonzero days against this month's busiest day; zero always stays neutral. */
-export function contributionLevel(sessions: number, maxSessions: number): 0 | 1 | 2 | 3 | 4 {
-  if (sessions <= 0 || maxSessions <= 0) return 0;
-  if (sessions <= maxSessions / 4) return 1;
-  if (sessions <= maxSessions / 2) return 2;
-  if (sessions <= maxSessions * 3 / 4) return 3;
+/** Fixed daily-count bands keep the same color meaning across days and months. */
+export function contributionLevel(sessions: number): 0 | 1 | 2 | 3 | 4 {
+  if (sessions <= 0) return 0;
+  if (sessions <= 2) return 1;
+  if (sessions <= 4) return 2;
+  if (sessions <= 7) return 3;
   return 4;
 }
 

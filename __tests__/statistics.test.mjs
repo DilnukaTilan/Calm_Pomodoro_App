@@ -15,12 +15,9 @@ test('current month includes every local calendar day, including future days', (
   }
 });
 
-test('contribution intensity scales to the monthly peak and keeps zero days neutral', () => {
-  assert.equal(contributionLevel(0, 0), 0);
-  assert.equal(contributionLevel(0, 12), 0);
-  assert.deepEqual([1, 3, 4, 6, 7, 9, 10, 12].map((count) => contributionLevel(count, 12)), [1, 1, 2, 2, 3, 3, 4, 4]);
-  assert.equal(contributionLevel(1, 1), 4);
-  assert.equal(contributionLevel(2, 2), 4);
-  assert.equal(contributionLevel(2, 8), 1);
-  assert.equal(contributionLevel(999, 1000), 4);
+test('contribution intensity uses fixed count bands, including each boundary and high-count days', () => {
+  assert.equal(contributionLevel(0), 0);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(contributionLevel), [1, 1, 2, 2, 3, 3, 3, 4, 4]);
+  assert.equal(contributionLevel(1000), 4);
+  assert.equal(contributionLevel(Number.MAX_SAFE_INTEGER), 4);
 });
