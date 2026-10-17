@@ -11,6 +11,7 @@ export type DailyFocusStat = {
 
 export type FocusStatistics = {
   days: DailyFocusStat[];
+  monthDays: DailyFocusStat[];
   today: DailyFocusStat;
   weekSessions: number;
   weekFocusSeconds: number;
@@ -31,6 +32,22 @@ export function lastSevenLocalDateKeys(today: Date): string[] {
   ));
 }
 
+export function currentMonthLocalDateKeys(today: Date): string[] {
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const dayCount = new Date(year, month + 1, 0).getDate();
+  return Array.from({ length: dayCount }, (_, index) => getLocalDateKey(new Date(year, month, index + 1)));
+}
+
+/** Scale nonzero days against this month's busiest day; zero always stays neutral. */
+export function contributionLevel(sessions: number, maxSessions: number): 0 | 1 | 2 | 3 | 4 {
+  if (sessions <= 0 || maxSessions <= 0) return 0;
+  if (sessions <= maxSessions / 4) return 1;
+  if (sessions <= maxSessions / 2) return 2;
+  if (sessions <= maxSessions * 3 / 4) return 3;
+  return 4;
+}
+
 export function formatFocusTime(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min`;
@@ -42,17 +59,21 @@ export function formatFocusTime(seconds: number): string {
 export async function loadFocusStatistics(today = new Date(), db?: SQLiteDatabase): Promise<FocusStatistics> {
   const connection = db ?? await getDatabase();
   const keys = lastSevenLocalDateKeys(today);
+  const monthKeys = currentMonthLocalDateKeys(today);
+  // Cover the full month plus any days of the weekly chart in the previous month.
+  const firstKey = keys[0] < monthKeys[0] ? keys[0] : monthKeys[0];
+  const lastKey = monthKeys[monthKeys.length - 1];
   const [sessionDays, legacyDays, sessionTotal, legacyTotal] = await Promise.all([
     connection.getAllAsync<SessionDailyRow>(`
       SELECT local_date_key, COUNT(*) AS sessions,
         COALESCE(SUM(duration_seconds), 0) AS focus_seconds
       FROM focus_sessions WHERE local_date_key BETWEEN ? AND ?
       GROUP BY local_date_key
-    `, keys[0], keys[6]),
+    `, firstKey, lastKey),
     connection.getAllAsync<LegacyDailyRow>(`
       SELECT local_date_key, completed_sessions FROM legacy_daily_counts
       WHERE local_date_key BETWEEN ? AND ?
-    `, keys[0], keys[6]),
+    `, firstKey, lastKey),
     connection.getFirstAsync<SessionTotalRow>(`
       SELECT COUNT(*) AS sessions, COALESCE(SUM(duration_seconds), 0) AS focus_seconds,
         SUM(CASE WHEN duration_seconds IS NULL THEN 1 ELSE 0 END) AS unknown_sessions
@@ -63,7 +84,7 @@ export async function loadFocusStatistics(today = new Date(), db?: SQLiteDatabas
     `),
   ]);
 
-  const byDate = new Map(keys.map((dateKey) => [dateKey, { dateKey, sessions: 0, focusSeconds: 0 }]));
+  const byDate = new Map([...keys, ...monthKeys].map((dateKey) => [dateKey, { dateKey, sessions: 0, focusSeconds: 0 }]));
   for (const row of sessionDays) {
     const day = byDate.get(row.local_date_key);
     if (day) {
@@ -78,6 +99,7 @@ export async function loadFocusStatistics(today = new Date(), db?: SQLiteDatabas
   const days = keys.map((key) => byDate.get(key)!);
   return {
     days,
+    monthDays: monthKeys.map((key) => byDate.get(key)!),
     today: days[6],
     weekSessions: days.reduce((sum, day) => sum + day.sessions, 0),
     weekFocusSeconds: days.reduce((sum, day) => sum + day.focusSeconds, 0),

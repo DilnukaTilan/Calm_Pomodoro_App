@@ -53,7 +53,8 @@ Required:
 - Local settings persistence
 - Local daily completed-focus count
 - Local completed-focus history and a calm Statistics screen
-- Optional daily-goal badge and daily counts in Statistics
+- Current-month contribution graph with daily focus-session counts and dynamically scaled color intensity
+- Daily completed-focus count above the Timer ring and in Statistics, with an optional daily-goal badge
 - Explicit round-count reset from Settings
 - End-of-session notification behavior
 - Separate background notification sound, foreground alarm, vibration, and silent preferences
@@ -95,7 +96,8 @@ The default screen should closely match the reference:
 - Small uppercase phase label above the time.
 - Large `MM:SS` timer value.
 - Small botanical/leaf icon inside the timer ring.
-- If enabled and the daily goal is met, a quiet `Today’s Goal` badge with the supplied green-circle/black-check asset above the ring.
+- Always show today's completed focus count above the ring as `N sessions today` (`1 session today` for a single completion), even when the goal badge is hidden.
+- If enabled and the daily goal is met, show a quiet `Today’s Goal` badge beside the count, separated by a thin vertical divider. Use the supplied green-circle/black-check asset.
 - Large green primary action button.
 - Small circular reset button beside the primary action.
 - Status card showing the current round and next phase.
@@ -143,7 +145,13 @@ When notification permission is denied, show an `Enable notifications` row at th
 
 The Settings screen must remain functional on smaller phones by scrolling vertically.
 
-The Timer header Stats icon opens `/statistics`. Statistics shows today's goal progress and completed focus time, seven local-calendar days of completed sessions, a weekly summary, and all-time totals. It offers confirmed history clearing. A completed focus session counts once; paused, reset, and break sessions do not count. Existing counts migrated from AsyncStorage have no known duration, so they contribute to session counts only.
+The Timer header Stats icon opens `/statistics`. Statistics shows today's goal progress and completed focus time, seven local-calendar days of completed sessions, a weekly summary, a `This Month` contribution graph, and all-time totals. It offers confirmed history clearing. A completed focus session counts once; paused, reset, and break sessions do not count. Existing counts migrated from AsyncStorage have no known duration, so they contribute to session counts only.
+
+Place `This Month` after the weekly summary and before All Time. Show the current local-calendar month in a Monday-first grid with one numbered box per day, including zero-count and upcoming days. Scale nonzero counts across four green intensity levels relative to that month's busiest day; keep zero-count days neutral and upcoming days muted. Include the month/year, monthly session and active-day totals, a Less/More legend, and selection details with the day's date and exact count. Give every day a screen-reader label and a minimum 44 dp touch target, allowing horizontal scrolling on narrow phones or with larger text. Use the semantic colors and metrics defined in `design/DESIGN.md`, including Light, Dark, and System theme support.
+
+Use compact 36 dp visual day boxes (`metrics.statisticsContributionDaySize`) centered inside separate minimum 44 dp touch targets. Center the grid at its intrinsic width within the card and scale boxes/targets with accessibility text size.
+
+Load the month from the same SQLite session and legacy-count records as the weekly chart. Refresh it with the existing Statistics lifecycle after completion, foreground return, local-day/month changes, and history clearing. Handle variable month lengths and leap years using local calendar dates. Monthly counts must include migrated count-only data without fabricating focus duration or changing weekly totals.
 
 ---
 
@@ -171,6 +179,8 @@ Current feature structure (omitting starter assets and helpers):
 │   ├── components/
 │   │   ├── ui/
 │   │   ├── TimerRing.tsx
+│   │   ├── TimerPhaseSwipeArea.tsx
+│   │   ├── TimerSwipeIndicator.tsx
 │   │   ├── PrimaryTimerButton.tsx
 │   │   ├── RoundStatusCard.tsx
 │   │   ├── SettingsSection.tsx
@@ -178,12 +188,14 @@ Current feature structure (omitting starter assets and helpers):
 │   │   └── StepperControl.tsx
 │   ├── features/
 │   │   ├── statistics/
+│   │   │   ├── MonthContributionGraph.tsx
 │   │   │   └── statistics.ts
 │   │   ├── timer/
 │   │   │   ├── timer.types.ts
 │   │   │   ├── timer.reducer.ts
 │   │   │   ├── timer.selectors.ts
 │   │   │   ├── timer.logic.ts
+│   │   │   ├── timer.phaseSelection.ts
 │   │   │   ├── timer.runtime.ts
 │   │   │   ├── timer.notification.ts
 │   │   │   ├── TimerProvider.tsx
@@ -256,7 +268,7 @@ Do not rely on continuously decrementing a number as the source of truth while r
 
 When running:
 
-1. Calculate and store `endAtMs = Date.now() + remainingSeconds * 1000`.
+1. On start or resume, calculate and store `endAtMs = Date.now() + remainingMs` to preserve the exact remaining milliseconds.
 2. Use a lightweight interval only to refresh the UI.
 3. Derive remaining time from `endAtMs - Date.now()`.
 4. When the app resumes from background, recalculate from the timestamp.
@@ -313,7 +325,7 @@ If a future product requirement needs a full cycle reset, implement it as a sepa
 
 `Reset round count` is a separate confirmed Settings action. It sets `currentRound` to 1 without changing the current phase, timer status, remaining time, or completed-focus history. A change to the configured round limit may also clamp the current round.
 
-At a local calendar-day boundary, reset the daily count and round to 1 without interrupting the current phase or countdown. Apply this on foreground resume and while the app remains open across midnight. Attribute a focus completion to its completion date; an earlier day's completion must not inflate today's count.
+At a local calendar-day boundary, reset the round to 1 and refresh the daily count from the new day's SQLite records (0 before its first completion), without interrupting the current phase or countdown. Apply this on foreground resume and while the app remains open across midnight. Attribute a focus completion to its completion date; an earlier day's completion must not inflate today's count.
 
 ---
 
@@ -607,7 +619,7 @@ expo-dev-client
 
 Use the versions compatible with the project's installed Expo SDK. Prefer `npx expo install` where appropriate.
 
-Do not add a UI framework for this two-screen app unless explicitly requested. The visual system is specific enough that small custom components will be simpler and more accurate.
+Do not add a UI framework for this three-screen app unless explicitly requested. The visual system is specific enough that small custom components will be simpler and more accurate.
 
 ---
 
@@ -621,8 +633,9 @@ Owns presentation only:
 - phase label
 - formatted timer
 - decorative leaf
+- phase swipe indicator
 
-It must not own timer state transitions.
+It delegates gesture, screen-reader, and web keyboard input to `TimerPhaseSwipeArea`. Phase-selection logic lives in `timer.phaseSelection.ts`, and the reducer owns timer state transitions.
 
 ### `PrimaryTimerButton`
 
@@ -748,7 +761,10 @@ Test pure logic thoroughly:
 - Cross-midnight round reset while preserving an active countdown
 - Remaining-time calculation from timestamps
 - Runtime restore and replay-safe completion accounting
-- SQLite migration, unique focus completion rows, seven-day statistics, and confirmed history clearing
+- SQLite migration, unique focus completion rows, seven-day and current-month statistics, and confirmed history clearing
+- Full-month local date generation for 28/29/30/31-day months, leap years, and month/year boundaries
+- Contribution intensity normalized to the monthly peak, including all-zero months and a single completed session
+- Monthly legacy counts, zero-count days, month rollover, and history clearing without changing weekly totals
 - Native notification action reconciliation and foreground/background feedback selection
 
 ### Component tests — recommended
@@ -761,6 +777,7 @@ Using React Native Testing Library:
 - Switches update value
 - Settings persistence on remount
 - Timer labels render correctly for each phase
+- Monthly day selection exposes the exact date/count and updates its selection details
 
 ### Device checks — required before release
 
@@ -788,6 +805,8 @@ Test on at least:
 - No ads on Timer → Statistics, Settings navigation, app launch/resume, or timer completion
 - Active timer remains accurate while Statistics and the interstitial are visible
 - Statistics after a legacy-data upgrade, across midnight, and after process restart
+- Monthly graph across month rollover, after clearing, in Light/Dark/System themes, and on small/large phones with larger accessibility text
+- Monthly day selection and horizontal scrolling reveal every day while preserving accessible labels and 44 dp touch targets
 
 The current repository does not yet contain the AdMob dependency, interstitial helper, consent flow, or native ad IDs. Keep the Phase 5 exit criteria as a release gate rather than assuming they pass from the JavaScript tests.
 
@@ -836,7 +855,7 @@ Exit criteria:
 
 ### Phase 1 — Static UI fidelity
 
-Implement both screens as static UI first.
+Implement each screen's static UI before wiring its behavior. The app has Timer, Settings, and Statistics screens.
 
 Timer:
 
@@ -850,6 +869,11 @@ Settings:
 
 - All five sections
 - Rows, separators, switches, steppers, and chevrons
+
+Statistics:
+
+- Today, seven-day chart and weekly summary, current-month contribution graph, and all-time cards
+- History-clear row and confirmation dialog
 
 Exit criteria:
 
@@ -925,7 +949,7 @@ Exit criteria:
 
 1. Accessibility pass.
 2. Small-device layout pass.
-3. Dark/system theme pass if included in release scope.
+3. Verify the implemented Light, Dark, and System themes, including device color-scheme changes in System mode.
 4. Animation polish.
 5. Unit/component test completion.
 6. Production IDs/config validation.
@@ -942,7 +966,7 @@ Exit criteria:
 1. Add `expo-sqlite` and migrate existing AsyncStorage values once.
 2. Keep validated settings and the current runtime snapshot in SQLite.
 3. Record completed focus sessions by unique session ID in the same transaction as the next timer snapshot.
-4. Add the `/statistics` route with today, seven-day, weekly, and all-time views.
+4. Add the `/statistics` route with today, seven-day, weekly, current-month contribution, and all-time views.
 5. Add a confirmed Clear statistics action; it must preserve settings and the active timer.
 
 Exit criteria:
@@ -950,6 +974,7 @@ Exit criteria:
 - Statistics and the timer's daily-goal progress agree after completion, clearing, midnight, and restart.
 - A replayed completion cannot create a second session.
 - Legacy counts survive migration without fabricated focus time.
+- The monthly grid includes every local-calendar day and scales intensity against that month's peak using canonical SQLite history.
 - The screen is readable and scrollable on small phones and follows `design/DESIGN.md`.
 
 ---
@@ -966,7 +991,8 @@ The Timer screen is complete when all of the following are true:
 - Reset works.
 - Round card correctly reports current round.
 - `Next` correctly predicts the next phase and duration.
-- The timer ring shows the phase and countdown without a session count; the optional goal badge appears only after today's count reaches the configured goal.
+- The timer ring shows the phase and countdown, with today's completed focus count always visible above the ring.
+- The optional goal badge and divider appear beside the count only when enabled and today's count reaches the configured goal.
 - Settings can reset the round to 1 with confirmation without resetting the active timer or daily total.
 - Stats icon immediately left of Settings opens Statistics; returning preserves the running timer.
 - Navigating to Settings and back does not incorrectly reset a running timer.
@@ -996,6 +1022,10 @@ The Settings screen is complete when:
 - The Timer header opens Statistics directly, and its back button returns to Timer.
 - Today shows completed sessions against the current daily goal and known completed focus time.
 - The last seven local calendar days show a selectable, accessible session count chart.
+- `This Month` appears below the weekly summary with a contribution box for every day of the current local-calendar month, including leap days and zero-count days.
+- Monthly intensity scales against the month's busiest day, with neutral zero-count boxes, muted upcoming days, and a Less/More legend.
+- Selecting a monthly box reveals its date and exact session count; screen-reader labels expose the same information, and narrow layouts allow horizontal scrolling with 44 dp day targets.
+- Monthly session/active-day totals include migrated count-only history and refresh after completion, local-day/month rollover, foreground return, and clearing.
 - Weekly totals, active days, and all-time totals match the SQLite rows.
 - Empty data displays a calm, useful message.
 - Confirmed clearing removes history and today's count while preserving the active timer and settings.
@@ -1052,8 +1082,8 @@ v1 is done when a user can:
 - Background the app and return without losing accurate remaining time.
 - Receive a completion signal when permissions allow.
 - Continue into short/long breaks according to configured rounds.
-- See today's completed focus count in Statistics and, when enabled, the goal badge above the timer after meeting the daily target.
-- Review today's, seven-day, and all-time completed focus statistics stored locally in SQLite.
+- See today's completed focus count above the Timer ring and in Statistics, with the optional goal badge beside the Timer count after meeting the daily target.
+- Review today's, seven-day, current-month contribution, and all-time completed focus statistics stored locally in SQLite.
 - Clear statistics with confirmation without resetting the timer or settings.
 - Reset the round count independently of the current timer and completed-focus count.
 - Change all settings shown in the reference UI.

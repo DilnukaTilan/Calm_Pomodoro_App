@@ -13,6 +13,7 @@ export const lightColors = {
   textTertiary: '#969AA1',
   textOnAccent: '#FFFFFF',
   primaryActionText: '#FFFFFF',
+  contributionText: '#141815',
   accent: '#5F9270',
   accentStrong: '#4F7E5E',
   accentSoft: '#DDE9DF',
@@ -42,6 +43,7 @@ export const darkColors = {
   textTertiary: '#8F9690',
   textOnAccent: '#FFFFFF',
   primaryActionText: '#141815',
+  contributionText: '#141815',
   accent: '#78A986',
   accentStrong: '#8AB796',
   accentSoft: '#2B4031',
@@ -139,6 +141,8 @@ export const metrics = {
   statisticsBarMinHeight: 8,
   statisticsBarMaxWidth: 30,
   statisticsBarMinWidth: 8,
+  statisticsContributionDaySize: 36,
+  statisticsContributionSwatchSize: 12,
 } as const;
 
 function createShadows(colors: ThemeColors): { none: ViewStyle; soft: ViewStyle } {

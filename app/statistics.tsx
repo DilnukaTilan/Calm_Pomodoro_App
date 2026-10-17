@@ -5,6 +5,7 @@ import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDime
 import { SettingsRow } from '@/components/SettingsRow';
 import { SettingsSection } from '@/components/SettingsSection';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
+import { MonthContributionGraph } from '@/features/statistics/MonthContributionGraph';
 import { formatFocusTime, loadFocusStatistics, type DailyFocusStat, type FocusStatistics } from '@/features/statistics/statistics';
 import { useSettings } from '@/features/settings/SettingsProvider';
 import { useTimer } from '@/features/timer/TimerProvider';
@@ -169,6 +170,10 @@ export default function StatisticsScreen() {
                   <Metric label="Active days" value={`${statistics.activeDays} of 7`} />
                 </View>
               </View>
+            </SettingsSection>
+
+            <SettingsSection title="This Month">
+              <MonthContributionGraph days={statistics.monthDays} todayDateKey={statistics.today.dateKey} />
             </SettingsSection>
 
             <SettingsSection title="All Time">

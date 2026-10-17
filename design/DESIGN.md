@@ -112,6 +112,7 @@ export const lightColors = {
   textTertiary: '#969AA1',
   textOnAccent: '#FFFFFF',
   primaryActionText: '#FFFFFF',
+  contributionText: '#141815',
 
   accent: '#5F9270',
   accentStrong: '#4F7E5E',
@@ -149,6 +150,7 @@ export const darkColors = {
   textTertiary: '#8F9690',
   textOnAccent: '#FFFFFF',
   primaryActionText: '#141815',
+  contributionText: '#141815',
 
   accent: '#78A986',
   accentStrong: '#8AB796',
@@ -176,6 +178,7 @@ export const darkColors = {
 - `accent` is the primary active green.
 - `accentStrong` is suitable for the primary button and pressed states.
 - `primaryActionText` is the primary-button label/icon color. It is white in Light and dark in Dark for contrast against each theme's accent button.
+- `contributionText` keeps day numbers legible on mid-intensity monthly contribution boxes; the strongest box uses `primaryActionText`, while neutral and soft boxes use `textPrimary`.
 - `ringTrack` is the unfilled timer track.
 - `textPrimary` also colors the fixed start marker's border, matching the timer numbers in every theme.
 - `divider` is for internal settings-row separators.
@@ -267,18 +270,17 @@ Use a 4-point base grid.
 
 ```ts
 export const spacing = {
-  0: 0,
-  1: 4,
-  2: 8,
-  3: 12,
-  4: 16,
-  5: 20,
-  6: 24,
-  7: 28,
-  8: 32,
-  10: 40,
-  12: 48,
-  16: 64,
+  none: 0,
+  xs: 4,
+  sm: 8,
+  md: 12,
+  base: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 32,
+  xxxl: 40,
+  huge: 48,
+  display: 64,
 } as const;
 ```
 
@@ -370,7 +372,7 @@ Do not stack multiple heavy shadows.
 
 ## 11. Iconography
 
-Prefer a single icon family throughout the app, such as Ionicons available through Expo vector icons.
+Use the shared `AppIcon` component, which renders `expo-symbols`' `SymbolView` with platform-specific glyph names. Keep botanical artwork in the existing `BotanicalLeaf` component and supplied image assets.
 
 Suggested conceptual icons:
 
@@ -389,8 +391,8 @@ Icon style:
 - mostly outline icons
 - rounded geometry
 - 1.5–2 px visual stroke equivalent
-- dark charcoal for neutral icons
-- white on primary green buttons
+- `textPrimary` for neutral icons
+- `primaryActionText` on primary green buttons (white in Light, dark in Dark)
 - green for botanical decoration
 
 Avoid mixing multiple icon families unless a specific glyph is missing.
@@ -495,14 +497,14 @@ Primary button:
 Reset button:
 
 - Square/circle: 60–68
-- Fill: `surfaceSoft`
+- Fill: `surfacePressed`
 - Icon: `textPrimary`
 - Radius: pill
 
 Pressed state:
 
 - Primary: slightly darken or reduce opacity
-- Reset: use `surfacePressed`
+- Reset: keep `surfacePressed` and reduce opacity to 0.8
 
 Do not use dramatic scale animations.
 
@@ -558,7 +560,6 @@ Examples:
 - BEHAVIOR
 - NOTIFICATIONS
 - GOALS
-- PROGRESS
 - APPEARANCE
 
 Style:
@@ -617,8 +618,11 @@ Screen order:
 1. **Today:** a large completed-session number, `of N focus sessions`, a soft green goal progress bar capped visually at 100%, and known completed focus time. The count may exceed the goal in text.
 2. **Last 7 Days:** seven locally dated bars for completed focus sessions, including zero days. Selecting a bar reveals that day's count and known focus time. Each bar must have a full spoken label and a practical touch target; allow horizontal scrolling on narrow screens.
 3. **Weekly summary:** completed sessions, known completed focus time, and active days out of seven. An active day has at least one completed focus session.
-4. **All Time:** completed sessions and known completed focus time in a compact card.
-5. **Your Data:** `Clear statistics` opens a centered confirmation dialog. Explain that history and today's count are removed while the timer and settings remain.
+4. **This Month:** the current local-calendar month as a Monday-first contribution grid, with a numbered box for every day, weekday headings, month/year, and session/active-day totals. Use a five-step scale (`ringTrack`, `accentSoft`, `accentMuted`, `accent`, `accentStrong`), with nonzero counts scaled against the busiest day of that month. Show a compact Less/More legend using `metrics.statisticsContributionSwatchSize` (12 dp). Future days use `surfaceSoft` and are identified as upcoming. Outline today with `accentStrong` and the selected day with `textPrimary`. Selecting a box reveals its date and exact session count; expose those values to screen readers too. Keep 44 dp day targets and allow horizontal scrolling on narrow phones or with larger text. Include migrated count-only sessions without inventing durations. Refresh with the other statistics on completion, foreground return, local-date changes, and history clearing.
+5. **All Time:** completed sessions and known completed focus time in a compact card.
+6. **Your Data:** `Clear statistics` opens a centered confirmation dialog. Explain that history and today's count are removed while the timer and settings remain.
+
+Monthly day boxes use `metrics.statisticsContributionDaySize` (36 dp), centered inside separate 44 dp touch targets. Keep the calendar at its intrinsic width and center it within the card; scale both boxes and targets with accessibility text size. This keeps the boxes compact on large phones while preserving comfortable selection and horizontal scrolling on narrow screens.
 
 Use the existing `accentStrong`/`accentMuted` for bars, `accentSoft` for the goal track, and `ringTrack` for zero days. Keep charts flat and quiet: no gradients, confetti, streak pressure, or leaderboard styling. Text values remain available independently of bar height and color. Show a gentle empty message before the first completion. A footnote explains that only completed focus sessions count and that data is stored on this device. When legacy daily counts were imported, explain that their durations were not saved.
 
@@ -829,10 +833,11 @@ Timer announcement example:
 
 ## 22. Design Tokens — Consolidated Example
 
-A recommended starting point for `src/theme/tokens.ts`:
+Selected tokens from the current `src/theme/tokens.ts` implementation. The full file also defines semantic colors, typography, font families, borders, and shadows.
 
 ```ts
 export const spacing = {
+  none: 0,
   xs: 4,
   sm: 8,
   md: 12,
@@ -841,9 +846,12 @@ export const spacing = {
   xl: 24,
   xxl: 32,
   xxxl: 40,
+  huge: 48,
+  display: 64,
 } as const;
 
 export const radii = {
+  xs: 8,
   sm: 12,
   md: 16,
   lg: 20,
@@ -856,17 +864,37 @@ export const metrics = {
   compactScreenPadding: 20,
   controlMinHeight: 44,
   settingsRowMinHeight: 52,
+  settingsSectionGap: 24,
+  cardHorizontalPadding: 16,
   primaryButtonHeight: 68,
   resetButtonSize: 66,
   timerRingStroke: 13,
   timerRingMarkerDiameter: 20,
   timerRingMarkerBorderWidth: 3,
+  timerRingMinDiameter: 250,
+  timerRingMaxDiameter: 330,
+  timerRingCompactBreakpoint: 265,
+  timerRingCompactFontSize: 55,
+  timerLeafSize: 27,
+  timerContentGap: 20,
+  timerSwipeIndicatorHeight: 14,
+  timerSwipeDotSize: 4,
+  timerSwipeActiveDotWidth: 12,
   contentMaxWidth: 430,
   settingsMaxWidth: 520,
+  statisticsBarTouchWidth: 44,
+  statisticsBarColumnHeight: 156,
+  statisticsChartHeight: 104,
+  statisticsBarMaxHeight: 96,
+  statisticsBarMinHeight: 8,
+  statisticsBarMaxWidth: 30,
+  statisticsBarMinWidth: 8,
+  statisticsContributionDaySize: 36,
+  statisticsContributionSwatchSize: 12,
 } as const;
 ```
 
-Keep colors and typography in the same theme layer or split into dedicated files if preferred.
+Keep these examples synchronized with the shared theme layer when tokens change.
 
 ---
 
@@ -902,12 +930,12 @@ Disabled, if ever needed:
 
 Default:
 
-- Soft neutral surface
-- Dark icon
+- `surfacePressed` fill
+- `textPrimary` icon
 
 Pressed:
 
-- Slightly darker neutral background
+- Same fill with opacity reduced to 0.8
 
 ### Stepper
 

@@ -166,3 +166,41 @@ test('local week keys survive month boundaries and focus time labels are concise
   assert.equal(formatFocusTime(0), '0 min');
   assert.equal(formatFocusTime(75 * 60), '1 hr 15 min');
 });
+
+test('monthly statistics include the full month, legacy counts, and zero days without changing weekly totals', async () => {
+  const db = memoryDatabase();
+  try {
+    await initializeDatabase(db, {
+      settings: null,
+      daily: JSON.stringify({ localDateKey: '2026-10-01', completedFocusSessions: 3, lastCompletedFocusId: 'legacy-last' }),
+      runtime: null,
+    });
+    for (const [id, key] of [['previous', '2026-09-30'], ['first', '2026-10-01'], ['today', '2026-10-02']]) {
+      await db.runAsync('INSERT INTO focus_sessions (session_id, local_date_key, duration_seconds) VALUES (?, ?, ?)', id, key, 1500);
+    }
+    const stats = await loadFocusStatistics(new Date(2026, 9, 2, 12), db);
+    assert.equal(stats.monthDays.length, 31);
+    assert.deepEqual(stats.monthDays[0], { dateKey: '2026-10-01', sessions: 4, focusSeconds: 1500 });
+    assert.deepEqual(stats.monthDays[1], stats.today);
+    assert.deepEqual(stats.monthDays.at(-1), { dateKey: '2026-10-31', sessions: 0, focusSeconds: 0 });
+    assert.equal(stats.monthDays.reduce((sum, day) => sum + day.sessions, 0), 5);
+    assert.equal(stats.weekSessions, 6);
+    assert.equal(stats.allTimeSessions, 6);
+
+    const later = await loadFocusStatistics(new Date(2026, 9, 25, 12), db);
+    assert.equal(later.monthDays[0].sessions, 4);
+    assert.equal(later.weekSessions, 0);
+
+    const november = await loadFocusStatistics(new Date(2026, 10, 1), db);
+    assert.equal(november.monthDays.length, 30);
+    assert.equal(november.monthDays[0].dateKey, '2026-11-01');
+    assert.ok(november.monthDays.every((day) => day.sessions === 0));
+
+    await clearFocusStatistics(db);
+    const cleared = await loadFocusStatistics(new Date(2026, 9, 2), db);
+    assert.equal(cleared.monthDays.length, 31);
+    assert.ok(cleared.monthDays.every((day) => day.sessions === 0 && day.focusSeconds === 0));
+  } finally {
+    db.close();
+  }
+});
