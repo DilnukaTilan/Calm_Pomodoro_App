@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 import { DEFAULT_SETTINGS } from '../src/features/settings/settings.defaults.ts';
-import { formatFocusTime, lastSevenLocalDateKeys, loadFocusStatistics } from '../src/features/statistics/statistics.ts';
+import { contributionLevel, formatFocusTime, lastSevenLocalDateKeys, loadFocusStatistics } from '../src/features/statistics/statistics.ts';
 import { createInitialTimerState, timerReducer } from '../src/features/timer/timer.reducer.ts';
 import { initializeDatabase } from '../src/lib/database.ts';
 import { getLocalDateKey } from '../src/lib/date.ts';
@@ -200,6 +200,38 @@ test('monthly statistics include the full month, legacy counts, and zero days wi
     const cleared = await loadFocusStatistics(new Date(2026, 9, 2), db);
     assert.equal(cleared.monthDays.length, 31);
     assert.ok(cleared.monthDays.every((day) => day.sessions === 0 && day.focusSeconds === 0));
+  } finally {
+    db.close();
+  }
+});
+
+test('monthly intensity uses recorded duration rather than session counts or estimated legacy time', async () => {
+  const db = memoryDatabase();
+  try {
+    await initializeDatabase(db, {
+      settings: null,
+      daily: JSON.stringify({ localDateKey: '2026-10-01', completedFocusSessions: 10, lastCompletedFocusId: 'legacy-last' }),
+      runtime: null,
+    });
+    for (const [id, key, seconds] of [
+      ['short-a', '2026-10-02', 25 * 60], ['short-b', '2026-10-02', 25 * 60],
+      ['long-a', '2026-10-03', 60 * 60], ['long-b', '2026-10-03', 60 * 60],
+    ]) {
+      await db.runAsync('INSERT INTO focus_sessions (session_id, local_date_key, duration_seconds) VALUES (?, ?, ?)', id, key, seconds);
+    }
+    const stats = await loadFocusStatistics(new Date(2026, 9, 3), db);
+    const [legacy, shorter, longer] = stats.monthDays;
+    assert.equal(legacy.sessions, 10);
+    assert.equal(legacy.focusSeconds, 0);
+    assert.equal(contributionLevel(legacy.focusSeconds), 0);
+    assert.equal(shorter.sessions, longer.sessions);
+    assert.equal(shorter.focusSeconds, 50 * 60);
+    assert.equal(longer.focusSeconds, 2 * 60 * 60);
+    assert.equal(contributionLevel(shorter.focusSeconds), 1);
+    assert.equal(contributionLevel(longer.focusSeconds), 3);
+    assert.equal(stats.monthDays.reduce((sum, day) => sum + day.focusSeconds, 0), 170 * 60);
+    assert.equal(stats.allTimeSessions, 14);
+    assert.equal(stats.hasLegacyCounts, true);
   } finally {
     db.close();
   }

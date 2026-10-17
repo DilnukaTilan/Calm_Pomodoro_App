@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { borders, metrics, radii, spacing, typography } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
 
-import { contributionLevel, type DailyFocusStat } from './statistics';
+import { contributionLevel, formatFocusTime, type DailyFocusStat } from './statistics';
 
 type MonthContributionGraphProps = {
   days: DailyFocusStat[];
@@ -25,6 +25,7 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
   const dateFormatter = new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
   const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
   const totalSessions = days.reduce((sum, day) => sum + day.sessions, 0);
+  const totalFocusSeconds = days.reduce((sum, day) => sum + day.focusSeconds, 0);
   const activeDays = days.filter((day) => day.sessions > 0).length;
   const selected = days.find((day) => day.dateKey === selectedDate)
     ?? days.find((day) => day.dateKey === todayDateKey) ?? days[0];
@@ -41,10 +42,10 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
     <View style={styles.card}>
       <Text accessibilityRole="header" style={[styles.month, { color: colors.textPrimary }]}>{monthLabel}</Text>
       <Text style={[styles.summary, { color: colors.textSecondary }]}>
-        {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'} · {activeDays} active {activeDays === 1 ? 'day' : 'days'}
+        {formatFocusTime(totalFocusSeconds)} focus time · {totalSessions} {totalSessions === 1 ? 'session' : 'sessions'} · {activeDays} active {activeDays === 1 ? 'day' : 'days'}
       </Text>
-      {totalSessions === 0 ? (
-        <Text style={[styles.emptyMessage, { color: colors.textSecondary }]}>Each completed focus session adds a little color.</Text>
+      {totalFocusSeconds === 0 ? (
+        <Text style={[styles.emptyMessage, { color: colors.textSecondary }]}>Completed focus time adds color to your month.</Text>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={[styles.calendar, { width: cellSize * 7 + spacing.xs * 6 }]}>
@@ -59,13 +60,13 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
             <View key={index} style={styles.row}>
               {week.map((day, weekday) => {
                 if (!day) return <View key={`blank-${weekday}`} style={styles.cell} />;
-                const level = contributionLevel(day.sessions);
+                const level = contributionLevel(day.focusSeconds);
                 const isToday = day.dateKey === todayDateKey;
                 const isSelected = day.dateKey === selected.dateKey;
                 const isFuture = day.dateKey > todayDateKey;
                 return (
                   <Pressable key={day.dateKey} accessibilityRole="button"
-                    accessibilityLabel={`${dateFormatter.format(localDate(day.dateKey))}${isToday ? ', today' : ''}: ${isFuture ? 'upcoming day' : `${day.sessions} completed focus ${day.sessions === 1 ? 'session' : 'sessions'}`}`}
+                    accessibilityLabel={`${dateFormatter.format(localDate(day.dateKey))}${isToday ? ', today' : ''}: ${isFuture ? 'upcoming day' : `${formatFocusTime(day.focusSeconds)} recorded completed focus time, ${day.sessions} completed focus ${day.sessions === 1 ? 'session' : 'sessions'}`}`}
                     accessibilityState={{ selected: isSelected }}
                     onPress={() => setSelectedDate(day.dateKey)}
                     style={({ pressed }) => [styles.cell, styles.dayTarget, { opacity: pressed ? 0.7 : 1 }]}>
@@ -87,14 +88,14 @@ export function MonthContributionGraph({ days, todayDateKey }: MonthContribution
           ))}
         </View>
       </ScrollView>
-      <View accessible accessibilityLabel="Completed focus session color scale: 0, 1 to 2, 3 to 4, 5 to 7, and 8 or more" style={styles.legend}>
+      <View accessible accessibilityLabel="Recorded completed focus time color scale: no time, more than zero and less than 1 hour, 1 to less than 2 hours, 2 to less than 3 hours, and 3 hours or more" style={styles.legend}>
         <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>Less</Text>
         {palette.map((color, index) => <View key={index} style={[styles.swatch, { backgroundColor: color }]} />)}
         <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>More</Text>
       </View>
       <Text accessibilityLiveRegion="polite" style={[styles.detail, { color: colors.textSecondary }]}>
         {dateFormatter.format(localDate(selected.dateKey))} · {selected.dateKey > todayDateKey
-          ? 'Upcoming day' : `${selected.sessions} ${selected.sessions === 1 ? 'session' : 'sessions'}`}
+          ? 'Upcoming day' : `${formatFocusTime(selected.focusSeconds)} focus time · ${selected.sessions} ${selected.sessions === 1 ? 'session' : 'sessions'}`}
       </Text>
     </View>
   );

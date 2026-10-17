@@ -15,9 +15,8 @@ test('current month includes every local calendar day, including future days', (
   }
 });
 
-test('contribution intensity uses fixed count bands, including each boundary and high-count days', () => {
+test('contribution intensity uses fixed completed-focus time bands at exact hour boundaries', () => {
   assert.equal(contributionLevel(0), 0);
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(contributionLevel), [1, 1, 2, 2, 3, 3, 3, 4, 4]);
-  assert.equal(contributionLevel(1000), 4);
+  assert.deepEqual([1, 3599, 3600, 7199, 7200, 10799, 10800, 14400].map(contributionLevel), [1, 1, 2, 2, 3, 3, 4, 4]);
   assert.equal(contributionLevel(Number.MAX_SAFE_INTEGER), 4);
 });

@@ -39,12 +39,12 @@ export function currentMonthLocalDateKeys(today: Date): string[] {
   return Array.from({ length: dayCount }, (_, index) => getLocalDateKey(new Date(year, month, index + 1)));
 }
 
-/** Fixed daily-count bands keep the same color meaning across days and months. */
-export function contributionLevel(sessions: number): 0 | 1 | 2 | 3 | 4 {
-  if (sessions <= 0) return 0;
-  if (sessions <= 2) return 1;
-  if (sessions <= 4) return 2;
-  if (sessions <= 7) return 3;
+/** Fixed bands of recorded completed-focus seconds stay consistent across months. */
+export function contributionLevel(focusSeconds: number): 0 | 1 | 2 | 3 | 4 {
+  if (focusSeconds <= 0) return 0;
+  if (focusSeconds < 60 * 60) return 1;
+  if (focusSeconds < 2 * 60 * 60) return 2;
+  if (focusSeconds < 3 * 60 * 60) return 3;
   return 4;
 }
 

@@ -53,7 +53,7 @@ Required:
 - Local settings persistence
 - Local daily completed-focus count
 - Local completed-focus history and a calm Statistics screen
-- Current-month contribution graph with daily focus-session counts and fixed color-intensity bands
+- Current-month contribution graph based on daily recorded completed focus time with fixed color-intensity bands
 - Daily completed-focus count above the Timer ring and in Statistics, with an optional daily-goal badge
 - Explicit round-count reset from Settings
 - End-of-session notification behavior
@@ -147,11 +147,11 @@ The Settings screen must remain functional on smaller phones by scrolling vertic
 
 The Timer header Stats icon opens `/statistics`. Statistics shows today's goal progress and completed focus time, seven local-calendar days of completed sessions, a weekly summary, a `This Month` contribution graph, and all-time totals. It offers confirmed history clearing. A completed focus session counts once; paused, reset, and break sessions do not count. Existing counts migrated from AsyncStorage have no known duration, so they contribute to session counts only.
 
-Place `This Month` after the weekly summary and before All Time. Show the current local-calendar month in a Monday-first grid with one numbered box per day, including zero-count and upcoming days. Use fixed completed-session bands: 0 is neutral, 1–2 is lightest green, 3–4 is light green, 5–7 is medium green, and 8+ is strongest green; keep upcoming days muted. A count keeps the same intensity across months, regardless of other days' counts or the daily-goal setting. Include the month/year, monthly session and active-day totals, a compact Less/More legend with five color swatches, and selection details with the day's date and exact count. The legend's screen-reader label exposes all five count bands. Give every day a screen-reader label and a minimum 44 dp touch target, allowing horizontal scrolling on narrow phones or with larger text. Use the semantic colors and metrics defined in `design/DESIGN.md`, including Light, Dark, and System theme support.
+Place `This Month` after the weekly summary and before All Time. Show the current local-calendar month in a Monday-first grid with one numbered box per day, including zero-time and upcoming days. Base intensity on the sum of recorded durations of completed focus sessions for that local day. Use fixed time bands: 0 is neutral, more than 0 and less than 1 hour is lightest green, 1 to less than 2 hours is light green, 2 to less than 3 hours is medium green, and 3 hours or more is strongest green; keep upcoming days muted. Compare the exact captured seconds at hour boundaries. A duration keeps the same intensity across months, regardless of other days' totals, session counts, configured focus duration, or the daily-goal setting. Include the month/year, monthly completed focus time, session and active-day totals, a compact Less/More legend with five color swatches, and selection details with the day's date, focus time, and session count. The legend's screen-reader label exposes all five time bands. Give every day a screen-reader label and a minimum 44 dp touch target, allowing horizontal scrolling on narrow phones or with larger text. Use the semantic colors and metrics defined in `design/DESIGN.md`, including Light, Dark, and System theme support.
 
 Use compact 36 dp visual day boxes (`metrics.statisticsContributionDaySize`) centered inside separate minimum 44 dp touch targets. Center the grid at its intrinsic width within the card and scale boxes/targets with accessibility text size.
 
-Load the month from the same SQLite session and legacy-count records as the weekly chart. Refresh it with the existing Statistics lifecycle after completion, foreground return, local-day/month changes, and history clearing. Handle variable month lengths and leap years using local calendar dates. Monthly counts must include migrated count-only data without fabricating focus duration or changing weekly totals.
+Load the month from the same SQLite session and legacy-count records as the weekly chart. Refresh it with the existing Statistics lifecycle after completion, foreground return, local-day/month changes, and history clearing. Handle variable month lengths and leap years using local calendar dates. Monthly session/active-day counts include migrated count-only data, but legacy records with no saved duration contribute no focus time or color intensity. Sum only captured completed-focus durations; do not estimate time from counts or the current focus-duration setting. Paused, reset, unfinished, and break sessions add no completed focus time. Keep weekly and all-time totals consistent with the same history.
 
 ---
 
@@ -763,7 +763,8 @@ Test pure logic thoroughly:
 - Runtime restore and replay-safe completion accounting
 - SQLite migration, unique focus completion rows, seven-day and current-month statistics, and confirmed history clearing
 - Full-month local date generation for 28/29/30/31-day months, leap years, and month/year boundaries
-- Fixed contribution bands at 0, 1–2, 3–4, 5–7, and 8+, covering each threshold and counts above 8
+- Fixed focus-time contribution bands at zero, under 1 hour, 1–under 2 hours, 2–under 3 hours, and 3+ hours, covering the exact second before and at each threshold
+- Equal session counts with different captured durations produce the appropriate time-based intensity, while count-only legacy rows stay neutral
 - Monthly legacy counts, zero-count days, month rollover, and history clearing without changing weekly totals
 - Native notification action reconciliation and foreground/background feedback selection
 
@@ -777,7 +778,7 @@ Using React Native Testing Library:
 - Switches update value
 - Settings persistence on remount
 - Timer labels render correctly for each phase
-- Monthly day selection exposes the exact date/count and updates its selection details
+- Monthly day selection exposes the date, recorded completed focus time, and session count and updates its selection details
 
 ### Device checks — required before release
 
@@ -974,7 +975,7 @@ Exit criteria:
 - Statistics and the timer's daily-goal progress agree after completion, clearing, midnight, and restart.
 - A replayed completion cannot create a second session.
 - Legacy counts survive migration without fabricated focus time.
-- The monthly grid includes every local-calendar day and uses fixed completed-session bands from canonical SQLite history, preserving each count's color meaning across months.
+- The monthly grid includes every local-calendar day and uses fixed completed-focus time bands from canonical SQLite history, preserving each duration's color meaning across months.
 - The screen is readable and scrollable on small phones and follows `design/DESIGN.md`.
 
 ---
@@ -1023,9 +1024,9 @@ The Settings screen is complete when:
 - Today shows completed sessions against the current daily goal and known completed focus time.
 - The last seven local calendar days show a selectable, accessible session count chart.
 - `This Month` appears below the weekly summary with a contribution box for every day of the current local-calendar month, including leap days and zero-count days.
-- Monthly intensity uses fixed bands (0, 1–2, 3–4, 5–7, 8+) with a compact Less/More swatch legend, neutral zero-count boxes, and muted upcoming days. The legend exposes the count bands to screen readers. Other days' counts and the daily-goal setting do not change these bands.
-- Selecting a monthly box reveals its date and exact session count; screen-reader labels expose the same information, and narrow layouts allow horizontal scrolling with 44 dp day targets.
-- Monthly session/active-day totals include migrated count-only history and refresh after completion, local-day/month rollover, foreground return, and clearing.
+- Monthly intensity uses fixed recorded focus-time bands (0, under 1 hour, 1–under 2 hours, 2–under 3 hours, 3+ hours) with a compact Less/More swatch legend, neutral zero-time boxes, and muted upcoming days. The legend exposes the time bands to screen readers. Counts, other days' durations, and settings do not change these bands.
+- Selecting a monthly box reveals its date, recorded completed focus time, and session count; screen-reader labels expose the same information, and narrow layouts allow horizontal scrolling with 44 dp day targets.
+- Monthly focus-time/session/active-day totals refresh after completion, local-day/month rollover, foreground return, and clearing. Migrated count-only history contributes sessions and active days without fabricated time or intensity.
 - Weekly totals, active days, and all-time totals match the SQLite rows.
 - Empty data displays a calm, useful message.
 - Confirmed clearing removes history and today's count while preserving the active timer and settings.
